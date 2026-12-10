@@ -8160,3 +8160,7 @@ msgstr "‹ 终点"
 #: ink/reader/hlcolour.lua
 msgid "‹ Start"
 msgstr "‹ 起点"
+
+#: ink/reader/capture.lua
+msgid "Couldn't prepare the card."
+msgstr "无法准备卡片。"
