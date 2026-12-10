@@ -1096,6 +1096,9 @@ function ReaderInkView:buildToolbar()
         end },
         { id = "image", icon = "image", cb = function() self:chooseImage() end },
         { id = "sticker", icon = "sticker", cb = function() self:openStickers() end },
+        -- the book's own notes: the same as leaving for the Library, but as the one
+        -- button that says what it opens
+        { id = "booknotes", icon = "booknotes", cb = function() self:openBookNotes() end },
         { id = "undo", icon = "undo", cb = function() self:undo() end },
         { id = "redo", icon = "redo", cb = function() self:redo() end },
         { id = "prev", icon = "nav_prev", cb = function() self:turnArrow("left") end },
