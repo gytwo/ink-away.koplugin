@@ -140,14 +140,46 @@ end
 -- Items
 ------------------------------------------------------------------------------
 
+-- The group a hidden part belongs to. Parts saved before groups existed have no
+-- `g`: each of them was a question of its own, so its own id is its group.
+function Deck.groupOf(m)
+    if type(m) ~= "table" then return nil end
+    return m.g or m.id
+end
+
+-- The hidden parts of a card page, grouped: an ordered list of
+-- { g = group, masks = { part, ... } }. One entry is one question.
+function Deck.groupsOf(page)
+    local c = type(page and page.card) == "table" and page.card or nil
+    if not (c and c.kind == "cover" and type(c.masks) == "table") then return {} end
+    local out, by_g = {}, {}
+    for _, m in ipairs(c.masks) do
+        local g = Deck.groupOf(m)
+        if g then
+            if not by_g[g] then by_g[g] = { g = g, masks = {} }; out[#out + 1] = by_g[g] end
+            table.insert(by_g[g].masks, m)
+        end
+    end
+    return out
+end
+
+-- The group `g` of a cover card ({ g, masks }), or nil.
+function Deck.group(page, g)
+    for _, grp in ipairs(Deck.groupsOf(page)) do
+        if tostring(grp.g) == tostring(g) then return grp end
+    end
+    return nil
+end
+
 -- The questions a card page asks: a list of keys.
+--
+-- A cover card asks one question per group: every part of the group is hidden
+-- together and the group has one memory of its own.
 function Deck.keysOf(page, back_ink)
     local c = page.card
-    if type(c) == "table" and c.kind == "cover" and type(c.masks) == "table" and #c.masks > 0 then
+    if type(c) == "table" and c.kind == "cover" then
         local keys = {}
-        for _, m in ipairs(c.masks) do
-            if type(m) == "table" and m.id then keys[#keys + 1] = "m" .. tostring(m.id) end
-        end
+        for _, grp in ipairs(Deck.groupsOf(page)) do keys[#keys + 1] = "g" .. tostring(grp.g) end
         if #keys > 0 then return keys end
     end
     local keys = { "f" }
@@ -322,25 +354,55 @@ function Deck.setMasks(page, rects, mode, now)
     for _, m in ipairs(old) do next_id = max(next_id, (tonumber(m.id) or 0) + 1) end
     local out = {}
     local used = {}
+    -- The old part each new one came from, so a part that stayed keeps its memory.
+    local carried = {}
     for _, r in ipairs(rects or {}) do
         local id = r.id
         if id and not Deck.mask(page, id) then id = nil end
+        local matched
         if not id then
             -- the same place as an old part: it keeps that part's memory
             for _, m in ipairs(old) do
                 if not used[m.id] and math.abs(m.x - r.x) < 4 and math.abs(m.y - r.y) < 4
-                    and math.abs(m.w - r.w) < 4 and math.abs(m.h - r.h) < 4 then id = m.id end
+                    and math.abs(m.w - r.w) < 4 and math.abs(m.h - r.h) < 4 then id, matched = m.id, m end
             end
+        else
+            matched = Deck.mask(page, id)
         end
         if not id or used[id] then id = next_id; next_id = next_id + 1 end
         used[id] = true
-        out[#out + 1] = { id = id, x = floor(r.x), y = floor(r.y), w = max(4, floor(r.w)), h = max(4, floor(r.h)) }
+        -- `g` puts parts in one question; without it a part is a question of its own
+        local g = tonumber(r.g) or (matched and Deck.groupOf(matched)) or id
+        out[#out + 1] = { id = id, g = g, x = floor(r.x), y = floor(r.y),
+            w = max(4, floor(r.w)), h = max(4, floor(r.h)) }
+        carried[#carried + 1] = { g = g, old = matched }
+    end
+
+    -- Number the groups 1..n in the order they first appear, so removing a group
+    -- never leaves a gap behind.
+    local renum, next_g = {}, 1
+    for _, m in ipairs(out) do
+        if not renum[m.g] then renum[m.g] = next_g; next_g = next_g + 1 end
+        m.g = renum[m.g]
     end
     -- what the parts that went knew goes with them
+    -- (memories used to be kept per part, "m<id>"; they are now kept per group,
+    --  so a part that stayed hands its memory to its group)
     if type(c.s) == "table" then
+        local moved = {}
+        for _, e in ipairs(carried) do
+            if e.old then
+                local k = "m" .. tostring(e.old.id)
+                if c.s[k] ~= nil and moved[e.g] == nil then moved[e.g] = c.s[k]; c.s[k] = nil end
+            end
+        end
         for key in pairs(c.s) do
             local id = key:match("^m(.+)$")
             if id and not used[tonumber(id) or id] then c.s[key] = nil end
+        end
+        for g, st in pairs(moved) do
+            local k = "g" .. tostring(g)
+            if c.s[k] == nil then c.s[k] = st end
         end
     end
     c.masks, c.mid = out, next_id

@@ -24,6 +24,12 @@ versions marked *Prerelease* were test builds.
   settings, Ink Away's settings and KOReader's Ink Away menu. Turned off, a
   highlight simply appears when the pen lifts, as before 4.6.
 
+- Groups of hidden parts on a cover card. Hold a part to put it in a group:
+  parts that share a group are hidden and shown together and count as one
+  question, so a diagram whose parts belong together is asked as a whole. The
+  number drawn on a part is its group, and "Join into 1 question" puts every
+  part in one group in a tap. Parts drawn before this keep a question each.
+
 - Highlighting goes forward and back as a Kobo's pen selects (#114): a
   highlight runs from the word the stroke began on to the word the pen is on
   now, so going back over words takes them off again, over a page turn too.

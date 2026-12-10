@@ -1,10 +1,17 @@
 --[[
 Hiding parts of a card (a cover card, as Anki's image occlusion): the card's
 question side large, and a box dragged over each part to hide; a tap on a box
-takes it away. Each box becomes a question of its own: in review the part asked
-is covered in the deck's colour, the others shown ("One at a time") or covered
-in grey ("Hide all"). Saved, the card asks the boxes; with none left, it asks
-its question side as before.
+takes it away. Saved, the card asks the boxes; with none left, it asks its
+question side as before.
+
+Each box starts as a question of its own. Holding a box opens a small list of
+groups: boxes that share a group are hidden and shown together and count as one
+question, so a diagram whose parts belong together can be asked as a whole. The
+number drawn on a box is its group. "Join into 1 question" puts every box in one
+group in a single tap.
+
+In review the group asked is covered in the deck's colour, the others shown
+("One at a time") or covered in grey ("Hide all").
 ]]
 
 local Geom = require("ui/geometry")
@@ -30,11 +37,15 @@ function Cover:setup()
     local card = type(self.page.card) == "table" and self.page.card or {}
     self.rects = {}
     for _i, m in ipairs(card.masks or {}) do
-        self.rects[#self.rects + 1] = { x = m.x, y = m.y, w = m.w, h = m.h, id = m.id }
+        -- `g` is the group: parts sharing one are asked together, as one question
+        self.rects[#self.rects + 1] = { x = m.x, y = m.y, w = m.w, h = m.h, id = m.id, g = m.g or m.id }
     end
     self.mode = card.mode == "all" and "all" or "one"
     self.history = {}
     self.colour = self.host:cardsColour(self.doc.nb.deck)
+    -- The title bar carries a second line of help here (how to group), so it is
+    -- taller than elsewhere. Only this screen, not Base:topBar's callers.
+    self.top_h = S(78)
 end
 
 -- Page rect to screen rect, and back.
@@ -52,8 +63,13 @@ function Cover:draw(bb, x, y, keeps)
     local sw, sh, pad = self.sw, self.sh, self.pad
     local acts = {}
     if #self.history > 0 then acts[1] = { nil, function() self:undo() end, icon = "undo" } end
-    self:topBar(bb, x, y, _("Hide parts"), acts, function() self:cancel() end, keeps,
+    local room = self:topBar(bb, x, y, _("Hide parts"), acts, function() self:cancel() end, keeps,
         _("Drag over what to hide. Tap a part to take it away."))
+    -- Second help line: how grouping works. topBar drew the title and the first
+    -- line; this one starts at the same x, which is the left padding plus the
+    -- back arrow's box (topBar does x + pad + S(42) when it draws a back arrow).
+    Look.text(bb, _("Hold to group. The badge is the group: one group, one question."),
+        x + pad + S(42), y + self.top_h / 2 + S(13) + S(19), 12, Look.MUTED, { max_w = room })
     local bar_h = S(150)
     local top = y + self.top_h + pad
     local area_h = sh - self.top_h - bar_h - 2 * pad
@@ -72,15 +88,30 @@ function Cover:draw(bb, x, y, keeps)
     bb:blitFrom(front, fx, fy, 0, 0, fw, fh)
     keeps[#keeps + 1] = { fx, fy, fw, fh, 0 }
     self.face = { ox = fx, oy = fy, s = scale, w = fw, h = fh }
-    -- the parts, numbered
+    -- The parts, marked with their group: parts sharing a number are asked as
+    -- one question. Tap a part to take it away; hold it to move it to a group.
+    local group_count = self:groupCount()
     for i, r in ipairs(self.rects) do
         local s = self:toScreen(r)
         Look.mask(bb, s.x, s.y, s.w, s.h, true, self.colour, keeps)
-        if s.w >= S(26) and s.h >= S(22) then
-            Look.disc(bb, s.x + S(11), s.y + S(11), S(9), Look.WHITE)
-            Look.text(bb, tostring(i), s.x + S(11), s.y + S(11), 10, Look.BLACK, { align = "center", bold = true })
+        -- The number only says something when there is more than one group.
+        local gnum = tonumber(r.g)
+        if group_count > 1 and gnum then
+            -- Same disc and glyph size as the numbered parts always had: the
+            -- radius is scaled for the screen, the font size is not (S() on the
+            -- point size would blow it up on a high-DPI screen).
+            local r_disc = S(9)
+            local cap = floor(min(s.w, s.h) / 2)
+            if cap < r_disc then r_disc = cap end
+            if r_disc >= S(5) then
+                -- At the part's top-left corner, as the part numbers were.
+                local cx = s.x + r_disc
+                local cy = s.y + r_disc
+                Look.disc(bb, cx, cy, r_disc, Look.WHITE)
+                Look.text(bb, tostring(gnum), cx, cy, 10, Look.BLACK, { align = "center" })
+            end
         end
-        self:hit(s, function() self:remove(i) end)
+        self:hit(s, function() self:remove(i) end, function() self:askGroup(i) end)
     end
     if self.drag then
         local d = self.drag
@@ -101,24 +132,131 @@ function Cover:draw(bb, x, y, keeps)
         or _("Every part stays hidden; one is asked at a time.")
     Look.text(bb, note, x + sw / 2, by + seg_h + S(16), 12, Look.MUTED, { align = "center", max_w = sw - 2 * pad })
     local bh = S(52)
-    local bw = floor((sw - 2 * pad - S(12)) / 2)
     local yb = y + sh - bh - S(14)
+    local gap = S(10)
+    -- One button puts every part in a single group, so a card drawn with many
+    -- parts asks one question without holding each part in turn.
+    if group_count > 1 then
+        local w3 = floor((sw - 2 * pad - 2 * gap) / 3)
+        self:hit(Look.pill(bb, x + pad, yb, w3, bh, _("Cancel"), "outline", nil, 16),
+            function() self:cancel() end)
+        self:hit(Look.pill(bb, x + pad + w3 + gap, yb, w3, bh, _("Join into 1 question"), "outline", nil, 14),
+            function() self:joinAll() end)
+        self:hit(Look.pill(bb, x + pad + 2 * (w3 + gap), yb, w3, bh,
+            string.format(_("Save %d questions"), group_count), "accent", nil, 14, keeps),
+            function() self:save() end)
+        return
+    end
+    local bw = floor((sw - 2 * pad - S(12)) / 2)
     self:hit(Look.pill(bb, x + pad, yb, bw, bh, _("Cancel"), "outline", nil, 16), function() self:cancel() end)
-    local save = #self.rects > 0 and string.format(_("Save %d parts"), #self.rects) or _("Save")
-    if #self.rects == 1 then save = _("Save 1 part") end
-    self:hit(Look.pill(bb, x + pad + bw + S(12), yb, bw, bh, save, "accent", nil, 16, keeps), function() self:save() end)
+    local save
+    if #self.rects == 0 then
+        save = _("Save")
+    else
+        save = _("Save as 1 question")
+    end
+    self:hit(Look.pill(bb, x + pad + bw + S(12), yb, bw, bh, save, "accent", nil, 16, keeps),
+        function() self:save() end)
+end
+
+-- How many questions this card asks (one per group).
+function Cover:groupCount()
+    local seen, n = {}, 0
+    for i, r in ipairs(self.rects) do
+        local g = tonumber(r.g) or -i      -- a part with no group yet stands alone
+        if not seen[g] then seen[g] = true; n = n + 1 end
+    end
+    return n
+end
+
+-- The distinct groups, in the order they first appear.
+function Cover:groupList()
+    local seen, out = {}, {}
+    for i, r in ipairs(self.rects) do
+        local g = tonumber(r.g) or -i
+        if not seen[g] then seen[g] = true; out[#out + 1] = g end
+    end
+    return out
+end
+
+-- Number the groups 1..n in the order they first appear, so removing a part
+-- never leaves a gap. Only `g` changes: `id` is the part's own identity.
+function Cover:renumber()
+    local map, next_g = {}, 1
+    for i, r in ipairs(self.rects) do
+        -- A part with no group yet stands alone. Never index the map with nil:
+        -- Lua rejects it ("table index is nil").
+        local g = tonumber(r.g) or ("p" .. i)
+        if not map[g] then map[g] = next_g; next_g = next_g + 1 end
+        r.g = map[g]
+    end
+end
+
+-- Put every part in one group: the card then asks a single question.
+function Cover:joinAll()
+    if #self.rects < 2 then return end
+    local g = self.rects[1] and self.rects[1].g or 1
+    for _, r in ipairs(self.rects) do r.g = g end
+    self:renumber()
+    self:refresh()
+end
+
+-- Put part `i` in another group. Choosing an existing one merges it there;
+-- starting a new one leaves it as a question of its own.
+function Cover:askGroup(i)
+    local r = self.rects[i]
+    if not r then return end
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local groups = self:groupList()
+
+    local function pick(g)
+        r.g = g
+        UIManager:close(self.dialog)
+        self.dialog = nil
+        self:renumber()
+        self:refresh()
+    end
+
+    local buttons = {}
+    -- New group first: with many groups the list scrolls, and the new one must
+    -- not sit at the bottom where it is awkward to reach.
+    local fresh = (groups[#groups] or 0) + 1
+    buttons[#buttons + 1] = { { text = string.format(_("New group %d"), fresh),
+        callback = function() pick(fresh) end } }
+    -- Numbers are short, so 6 fit in a row once there are many groups; with a
+    -- handful of them 4 reads better.
+    local per_row = #groups > 8 and 6 or 4
+    local row = {}
+    for _k, g in ipairs(groups) do
+        local target = g
+        row[#row + 1] = { text = tostring(g), callback = function() pick(target) end }
+        if #row == per_row then buttons[#buttons + 1] = row; row = {} end
+    end
+    if #row > 0 then buttons[#buttons + 1] = row end
+
+    self.dialog = ButtonDialog:new{ title = _("Put this part in group"), buttons = buttons }
+    UIManager:show(self.dialog)
 end
 
 function Cover:remove(i)
     local r = table.remove(self.rects, i)
-    if r then self.history[#self.history + 1] = { add = r, at = i } end
+    if r then
+        self.history[#self.history + 1] = { add = r, at = i, g = r.g }
+        self:renumber()
+    end
     self:refresh()
 end
 
 function Cover:undo()
     local h = table.remove(self.history)
     if not h then return end
-    if h.add then table.insert(self.rects, h.at, h.add) else table.remove(self.rects, h.at) end
+    if h.add then
+        h.add.g = h.g          -- back to the group it had
+        table.insert(self.rects, h.at, h.add)
+    else
+        table.remove(self.rects, h.at)
+    end
+    self:renumber()
     self:refresh()
 end
 
@@ -168,8 +306,16 @@ function Cover:onCdPanRel(_, ges)
     local r = { x = min(d.x0, d.x1), y = min(d.y0, d.y1), w = abs(d.x1 - d.x0), h = abs(d.y1 - d.y0) }
     if r.w >= S(12) and r.h >= S(10) then
         local pr = self:toPage(r)
+        -- a new part is its own group: drawing 5 parts gives 5 questions until
+        -- they are grouped together
+        local next_g = 1
+        for _, other in ipairs(self.rects) do
+            next_g = max(next_g, (tonumber(other.g) or 0) + 1)
+        end
+        pr.g = next_g
         self.rects[#self.rects + 1] = pr
         self.history[#self.history + 1] = { at = #self.rects }
+        self:renumber()
     end
     self:refresh()
     return true
@@ -190,6 +336,7 @@ function Cover:cancel()
 end
 
 function Cover:cleanup()
+    if self.dialog then UIManager:close(self.dialog); self.dialog = nil end
     if not self.saved and self.on_cancel then pcall(self.on_cancel) end
 end
 

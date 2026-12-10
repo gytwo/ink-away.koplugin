@@ -5748,16 +5748,6 @@ msgstr "砂色"
 #: ink/view/sync.lua
 msgid "Save"
 msgstr "保存"
-
-#: ink/cards/ui/cover.lua
-#, lua-format
-msgid "Save %d parts"
-msgstr "保存 %d 个部分"
-
-#: ink/cards/ui/cover.lua
-msgid "Save 1 part"
-msgstr "保存 1 个部分"
-
 #: ink/view/export.lua
 msgid "Save as bookshelf ornament"
 msgstr "存为Bookshelf装饰图"
@@ -8160,3 +8150,29 @@ msgstr "‹ 终点"
 #: ink/reader/hlcolour.lua
 msgid "‹ Start"
 msgstr "‹ 起点"
+
+#: ink/cards/ui/cover.lua
+msgid "Hold to group. The badge is the group: one group, one question."
+msgstr "长按可分组，角标即组号：一组即一个问题。"
+
+#: ink/cards/ui/cover.lua
+msgid "Join into 1 question"
+msgstr "合并为 1 个问题"
+
+#: ink/cards/ui/cover.lua
+#, lua-format
+msgid "Save %d questions"
+msgstr "保存 %d 个问题"
+
+#: ink/cards/ui/cover.lua
+msgid "Save as 1 question"
+msgstr "保存为 1 个问题"
+
+#: ink/cards/ui/cover.lua
+#, lua-format
+msgid "New group %d"
+msgstr "新建第 %d 组"
+
+#: ink/cards/ui/cover.lua
+msgid "Put this part in group"
+msgstr "把这一块放进哪一组"
