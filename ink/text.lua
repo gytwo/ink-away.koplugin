@@ -498,30 +498,78 @@ end
 --     bullet = { text, style, x } | nil, segs = { {t, style, x, w, o0} } }
 ------------------------------------------------------------------------------
 
--- Break one paragraph's spans into tokens split on spaces and style, each
--- carrying its char offset within the paragraph.
+-- Break one paragraph into tokens split on spaces, each carrying its char offset
+-- within the paragraph and the style of each of its characters (`styles`, parallel
+-- to `charsOf`), so a token that changes colour or weight part way through is still
+-- one token.
+--
+-- The paragraph is walked as one run of characters rather than one span at a time.
+-- A span boundary is where the writing changes colour or weight, not a place the
+-- line may break: walking spans one by one made each of them a token, so a line of
+-- Chinese -- which has no spaces to break at -- broke wherever a span ended, even
+-- with room left on it. (A passage with words to hide is cut into several spans, and
+-- wrapped in the wrong places compared with the same passage left whole.)
 local function tokenize(p)
-    local toks, off = {}, 0
+    local cs, styles, off = {}, {}, 0
     for _, sp in ipairs(p.spans) do
-        -- split sp.t into maximal space / non-space chunks, keeping utf8 chars
-        local buf, buf_is_space, buf_o = {}, nil, off
-        local k = off
         for _, c in ipairs(chars(sp.t)) do
-            local is_sp = (c == " ")
-            if buf_is_space == nil then buf_is_space = is_sp; buf_o = k end
-            if is_sp ~= buf_is_space then
-                toks[#toks + 1] = { t = table.concat(buf), style = sp, sp = buf_is_space, o0 = buf_o }
-                buf, buf_is_space, buf_o = {}, is_sp, k
-            end
-            buf[#buf + 1] = c
-            k = k + 1
+            cs[#cs + 1] = c
+            styles[#styles + 1] = sp
+            off = off + 1
         end
-        if #buf > 0 then
-            toks[#toks + 1] = { t = table.concat(buf), style = sp, sp = buf_is_space, o0 = buf_o }
-        end
-        off = off + ulen(sp.t)
     end
+    local toks = {}
+    local function push(from, to, is_space)
+        local chars_, sts = {}, {}
+        for k = from, to do
+            chars_[#chars_ + 1] = cs[k]
+            sts[#sts + 1] = styles[k]
+        end
+        toks[#toks + 1] = { t = table.concat(chars_), style = styles[from], chars = chars_,
+            styles = sts, sp = is_space, o0 = from - 1 }
+    end
+    local from, is_space
+    for k = 1, #cs do
+        local this_space = cs[k] == " "
+        if not from then
+            from, is_space = k, this_space
+        elseif this_space ~= is_space then
+            push(from, k - 1, is_space)
+            from, is_space = k, this_space
+        end
+    end
+    if from then push(from, #cs, is_space) end
     return toks, off
+end
+
+-- The width of a token, summed where its style changes: it is one token, but a part
+-- of it may be bold or another colour, and those letters are a different width.
+local function tokenWidth(tk, ctx)
+    local sts = tk.styles
+    if not sts then return ctx.measure(tk.t, tk.style) end
+    local w, a = 0, 1
+    while a <= #tk.chars do
+        local st = sts[a]
+        local b = a
+        while b < #tk.chars and sts[b + 1] == st do b = b + 1 end
+        local t = {}
+        for k = a, b do t[#t + 1] = tk.chars[k] end
+        w = w + ctx.measure(table.concat(t), st)
+        a = b + 1
+    end
+    return w
+end
+
+-- The token cut at `at` (a character index into it, 1-based): the part before and
+-- the part after, each keeping its own characters and styles.
+local function splitToken(tk, at)
+    local function part(a, b)
+        local cs, sts = {}, {}
+        for k = a, b do cs[#cs + 1] = tk.chars[k]; sts[#sts + 1] = tk.styles[k] end
+        return { t = table.concat(cs), style = sts[1], chars = cs, styles = sts, sp = tk.sp,
+            o0 = tk.o0 + a - 1 }
+    end
+    return part(1, at - 1), part(at, #tk.chars)
 end
 
 -- Break any non-space token wider than the line into character-sized pieces that
@@ -529,25 +577,28 @@ end
 -- piece keeps the token's style and its own char offset, so the cursor and hit
 -- testing still line up. A single char wider than the line is emitted on its own.
 local function breakLongTokens(toks, avail, ctx)
+    -- A token's characters [from..to], as a token of its own, each keeping its style.
+    local function piece(tk, from, to)
+        local cs, sts = {}, {}
+        for k = from, to do cs[#cs + 1] = tk.chars[k]; sts[#sts + 1] = tk.styles[k] end
+        return { t = table.concat(cs), style = sts[1], chars = cs, styles = sts, sp = false,
+            o0 = tk.o0 + from - 1 }
+    end
     local out = {}
     for _, tk in ipairs(toks) do
-        if tk.sp or ctx.measure(tk.t, tk.style) <= avail then
+        if tk.sp or tokenWidth(tk, ctx) <= avail then
             out[#out + 1] = tk
         else
-            local cs = chars(tk.t)
-            local buf, buf_w, buf_o = {}, 0, tk.o0
-            for k, c in ipairs(cs) do
-                local cw = ctx.measure(c, tk.style)
-                if #buf > 0 and buf_w + cw > avail then
-                    out[#out + 1] = { t = table.concat(buf), style = tk.style, sp = false, o0 = buf_o }
-                    buf, buf_w, buf_o = {}, 0, tk.o0 + (k - 1)
+            local from, w = 1, 0
+            for k = 1, #tk.chars do
+                local cw = ctx.measure(tk.chars[k], tk.styles[k])
+                if k > from and w + cw > avail then
+                    out[#out + 1] = piece(tk, from, k - 1)
+                    from, w = k, 0
                 end
-                buf[#buf + 1] = c
-                buf_w = buf_w + cw
+                w = w + cw
             end
-            if #buf > 0 then
-                out[#out + 1] = { t = table.concat(buf), style = tk.style, sp = false, o0 = buf_o }
-            end
+            if from <= #tk.chars then out[#out + 1] = piece(tk, from, #tk.chars) end
         end
     end
     return out
@@ -556,15 +607,32 @@ end
 -- Merge a run of tokens into style segments with x offsets, from a start x.
 local function segmentsFromTokens(toks, i0, i1, x0, ctx)
     local segs, x = {}, x0
+    -- Add one run of characters in one style; it joins the last segment when that has
+    -- the same style, so a token that changes style part way becomes two segments.
+    local function add(t, style, o0)
+        local last = segs[#segs]
+        if last and sameStyle(last.style, style) then
+            last.t = last.t .. t
+            last.w = last.w + ctx.measure(t, style)
+        else
+            segs[#segs + 1] = { t = t, style = style, o0 = o0, w = ctx.measure(t, style) }
+        end
+    end
     for i = i0, i1 do
         local tk = toks[i]
-        local last = segs[#segs]
-        if last and sameStyle(last.style, tk.style) then
-            last.t = last.t .. tk.t
-            last.w = last.w + ctx.measure(tk.t, tk.style)
+        if not tk.styles then
+            add(tk.t, tk.style, tk.o0)
         else
-            segs[#segs + 1] = { t = tk.t, style = tk.style, o0 = tk.o0,
-                                w = ctx.measure(tk.t, tk.style) }
+            local a = 1
+            while a <= #tk.chars do
+                local st = tk.styles[a]
+                local b = a
+                while b < #tk.chars and sameStyle(tk.styles[b + 1], st) do b = b + 1 end
+                local t = {}
+                for k = a, b do t[#t + 1] = tk.chars[k] end
+                add(table.concat(t), st, tk.o0 + a - 1)
+                a = b + 1
+            end
         end
     end
     for _, sg in ipairs(segs) do sg.x = x; x = x + sg.w end
@@ -644,7 +712,7 @@ function Text.layout(op, ctx)
         else
             local i0, cur_w, is_first = 1, 0, true
             for i = 1, #toks do
-                local w = ctx.measure(toks[i].t, toks[i].style)
+                local w = tokenWidth(toks[i], ctx)
                 if not toks[i].sp and cur_w > 0 and cur_w + w > avail then
                     flush(i0, i - 1, is_first); is_first = false
                     i0, cur_w = i, 0
