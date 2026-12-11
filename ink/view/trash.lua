@@ -37,8 +37,12 @@ end
 -- dealt with as always). Says which.
 function InkAwayView:afterTrash(item)
     if not item then return end
+    -- (a list too, when a batch went at once: see Trash.putPages)
+    local list = type(item) == "table" and item[1] ~= nil and item or { item }
+    if #list == 0 then return end
     if not self:trashOn() then
-        pcall(Trash.forget, self:libraryDir(), item.id)
+        local root = self:libraryDir()
+        for _i, it in ipairs(list) do pcall(Trash.forget, root, it.id) end
         self:showNotice(_("Deleted for good"))
         return
     end
@@ -87,6 +91,45 @@ end
 ------------------------------------------------------------------------------
 -- Putting back
 ------------------------------------------------------------------------------
+
+-- Take pages `indexes` of notebook `nb` (at `path`) into the trash and off the
+-- notebook: the pages go in together (one read and write of the trash index rather
+-- than one a page; see Trash.putPages), then come out highest index first, so the
+-- ones below stay where they are. A notebook keeps one page: when every page would
+-- go, the last one stays, emptied, as deleting a deck's last card does. Saving is
+-- the caller's, since the notebook overview and the card screens save differently.
+-- `quiet`: say nothing about it, for a caller that tells the reader itself what the
+-- whole run did (see FromNotes.make). Returns the pages touched.
+function InkAwayView:pagesToTrash(path, nb, indexes, quiet)
+    local at, seen = {}, {}
+    for _i, i in ipairs(indexes or {}) do
+        if nb.pages[i] and not seen[i] then seen[i] = true; at[#at + 1] = i end
+    end
+    table.sort(at)
+    local touched = {}
+    if #at == 0 then return touched end
+    for _k, i in ipairs(at) do touched[#touched + 1] = nb.pages[i] end
+    -- (with the trash off they are gone for good: nothing is written to it first,
+    -- where putting them in and forgetting each one would read and write its index
+    -- once more for every page)
+    if self:trashOn() then
+        local Trash = require("ink/trash")
+        local kept = Trash.putPages(self:libraryDir(), path, nb, at)
+        if not quiet then pcall(self.afterTrash, self, kept) end
+    elseif not quiet then
+        self:showNotice(_("Deleted for good"))
+    end
+    if #at >= nb:count() then
+        -- (the pages above the lowest go; that lowest one stays, emptied)
+        local last = nb.pages[at[1]]
+        for _k = #at, 2, -1 do nb:takePage(at[_k]) end
+        last.ops, last.card = {}, nil
+        last.modified = os.time()
+    else
+        for _k = #at, 1, -1 do nb:takePage(at[_k]) end
+    end
+    return touched
+end
 
 -- Put a page from the trash back into the notebook at `nb_path`, between the
 -- pages it sat between (a new notebook there when that one is gone). Returns
