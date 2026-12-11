@@ -317,22 +317,29 @@ function InkAwayView:sheetTitle(title, content_w, pill_label, pill_cb, title_siz
     local gap = Screen:scaleBySize(8)
     -- `extra`: plain grey pills before the main one, each { label = , cb = } or
     -- { icon = , cb = } (a small square one): the guide, the appearance
+    local r = Screen:scaleBySize(11)
+    -- A pill of this row, made as actionButton makes its buttons: a Button whose
+    -- label is set afterwards, so it looks and taps like the rest of them.
+    local function pillOf(w, fill, content, cb)
+        local b = Button:new{ text = "", width = w, height = pill_h, bordersize = 0,
+            radius = r, background = fill, margin = 0, padding = 0, callback = cb, show_parent = self }
+        self:setButtonLabel(b, content)
+        return b
+    end
     local extras, extras_w = {}, 0
     if extra then
         for _i, e in ipairs(extra[1] and extra or { extra }) do
             local w = e.icon and pill_h or pill_w
-            local b = Button:new{ text = "", width = w, height = pill_h, bordersize = 0,
-                radius = Screen:scaleBySize(11), background = TILE_BG, margin = 0, padding = 0,
-                callback = e.cb, show_parent = self }
+            local content
             local lbl = e.icon and self:tileIcon(e.icon, math.floor(pill_h * 0.62))
             if lbl then
                 -- fgcolor is set for the tap highlight, which inverts a text button's label
-                self:setButtonLabel(b, CenterContainer:new{ dimen = Geom:new{ w = w, h = pill_h }, fgcolor = BLACK, lbl })
+                content = CenterContainer:new{ dimen = Geom:new{ w = w, h = pill_h }, fgcolor = BLACK, lbl }
             else
-                self:setButtonLabel(b, TextWidget:new{ text = e.label or "", face = Font:getFace("cfont", 15),
-                    bold = true, fgcolor = BLACK })
+                content = TextWidget:new{ text = e.label or "", face = Font:getFace("cfont", 15),
+                    bold = true, fgcolor = BLACK }
             end
-            extras[#extras + 1] = b
+            extras[#extras + 1] = pillOf(w, TILE_BG, content, e.cb)
             extras_w = extras_w + w + gap
         end
     end
@@ -342,12 +349,9 @@ function InkAwayView:sheetTitle(title, content_w, pill_label, pill_cb, title_siz
         bold = true, fgcolor = a.text }
     local pill
     if a.chromatic then
-        pill = self:accentButton(pill_w, pill_h, Screen:scaleBySize(11), text, pill_cb)
+        pill = self:accentButton(pill_w, pill_h, r, text, pill_cb)
     else
-        pill = Button:new{ text = "", width = pill_w, height = pill_h,
-            bordersize = 0, radius = Screen:scaleBySize(11), background = a.fill, margin = 0, padding = 0,
-            callback = pill_cb, show_parent = self }
-        self:setButtonLabel(pill, text)
+        pill = pillOf(pill_w, a.fill, text, pill_cb)
     end
     local g = content_w - titleW:getSize().w - pill:getSize().w - extras_w
     local row = HorizontalGroup:new{ align = "center",

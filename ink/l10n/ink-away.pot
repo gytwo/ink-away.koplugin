@@ -105,6 +105,11 @@ msgstr ""
 msgid "%1 of %2: %3"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
+#, lua-format
+msgid "%1 of the %2 annotations to be made into cards have no note, no question and no words picked out -- a bare highlight, whose card the plugin cannot work out, so they are settled here one by one."
+msgstr ""
+
 #: ink/view/sync.lua
 #, lua-format
 msgid "%1 received"
@@ -149,6 +154,26 @@ msgstr ""
 #: ink/view/cards.lua
 #, lua-format
 msgid "%d cards"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+#, lua-format
+msgid "%d cards added."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+#, lua-format
+msgid "%d cards already there are updated as well."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+#, lua-format
+msgid "%d cards made, but the deck could not be saved."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+#, lua-format
+msgid "%d cards updated."
 msgstr ""
 
 #: ink/cards/ui/review.lua
@@ -253,9 +278,19 @@ msgstr ""
 msgid "%d of %d pages"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
+#, lua-format
+msgid "%d old cards removed."
+msgstr ""
+
 #: ink/view/overview.lua
 #, lua-format
 msgid "%d pages"
+msgstr ""
+
+#: ink/view/trash.lua
+#, lua-format
+msgid "%d pages deleted for good"
 msgstr ""
 
 #: ink/view/overview.lua
@@ -349,6 +384,18 @@ msgstr ""
 msgid "1 card"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
+msgid "1 card added."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "1 card already there is updated as well."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "1 card updated."
+msgstr ""
+
 #: ink/view/share.lua
 msgid "1 file received"
 msgstr ""
@@ -373,8 +420,16 @@ msgstr ""
 msgid "1 notebook or drawing"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
+msgid "1 old card removed."
+msgstr ""
+
 #: ink/view/overview.lua
 msgid "1 page"
+msgstr ""
+
+#: ink/view/trash.lua
+msgid "1 page deleted for good"
 msgstr ""
 
 #: ink/view/overview.lua
@@ -397,6 +452,10 @@ msgstr ""
 msgid "1. Scan this with your phone's camera. The phone must be on the same Wi-Fi as the reader."
 msgstr ""
 
+#: ink/cards/fromnotes.lua
+msgid "1. Words picked out: the card covers them in the passage, the rest stays readable."
+msgstr ""
+
 #: ink/view/sync.lua
 msgid "12h"
 msgstr ""
@@ -416,6 +475,10 @@ msgstr ""
 
 #: ink/view/sync.lua
 msgid "2 min"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "2. A question: the question is the question, the passage the answer, and a note under the passage when there is one."
 msgstr ""
 
 #: ink/view/sync.lua
@@ -440,6 +503,10 @@ msgstr ""
 #: ink/view/sync.lua
 #, lua-format
 msgid "3. %1 shows a code. Type it here."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "3. A note: the card is updated, if it is already there -- the passage is the question, the note the answer."
 msgstr ""
 
 #: ink/view/sync.lua
@@ -1185,6 +1252,7 @@ msgstr ""
 
 #: ink/board/sheets.lua
 #: ink/cards/fill.lua
+#: ink/cards/fromnotes.lua
 #: ink/cards/ui/cover.lua
 #: ink/reader/capture.lua
 #: ink/reader/cardsbook.lua
@@ -1210,6 +1278,10 @@ msgstr ""
 #: ink/view/cards.lua
 #: ink/view/selection.lua
 msgid "Cancel card"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "Cancel: nothing is done at all."
 msgstr ""
 
 #: ink/sync/errors.lua
@@ -1257,6 +1329,11 @@ msgstr ""
 
 #: ink/view/cards.lua
 msgid "Card cancelled."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+#, lua-format
+msgid "Card kind (%1 of %2)"
 msgstr ""
 
 #: ink/cards/ui/home.lua
@@ -2083,6 +2160,14 @@ msgstr ""
 msgid "Direction"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
+msgid "Discard"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "Discard: no card is made for it."
+msgstr ""
+
 #: ink/view/sync.lua
 msgid "Disconnect"
 msgstr ""
@@ -2271,6 +2356,11 @@ msgstr ""
 #: ink/view/notebook.lua
 #: ink/view/selection.lua
 msgid "Duplicate"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+#, lua-format
+msgid "Duplicates (%1 of %2)"
 msgstr ""
 
 #: ink/framecover.lua
@@ -3109,10 +3199,16 @@ msgstr ""
 msgid "Hide this sticker?"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
 #: ink/reader/cardsbook.lua
 msgid "Hide words"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
+msgid "Hide words: the words in [brackets] are covered, the rest stays readable."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
 #: ink/reader/cardsbook.lua
 msgid "Hide words…"
 msgstr ""
@@ -3593,8 +3689,24 @@ msgstr ""
 msgid "Keep only the original of “%s”"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
+msgid "Keep the old card"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "Keep the old card: no new card is made, and the old one stays as it is."
+msgstr ""
+
 #: ink/view/sync.lua
 msgid "Keep the other reader's version"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "Keep the rest"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "Keep the rest: the same as Keep the old card, for every one not yet settled."
 msgstr ""
 
 #: ink/view/sync.lua
@@ -3942,6 +4054,15 @@ msgstr ""
 #: ink/view/overview.lua
 #: ink/view/stickers.lua
 msgid "Make"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+#, lua-format
+msgid "Make %d new cards, in which deck?"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "Make 1 new card, in which deck?"
 msgstr ""
 
 #: ink/view/pencase.lua
@@ -4357,6 +4478,7 @@ msgstr ""
 msgid "Newest first"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
 #: ink/reader/cardsbook.lua
 #: ink/view/imagebrowser.lua
 #: ink/view/stickers.lua
@@ -4710,6 +4832,7 @@ msgstr ""
 msgid "Nothing is due. Well done!"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
 #: ink/reader/cardsbook.lua
 msgid "Nothing is marked to hide. Put [square brackets] round the words to hide."
 msgstr ""
@@ -4737,6 +4860,10 @@ msgstr ""
 
 #: ink/cards/ui/review.lua
 msgid "Nothing to review"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "Nothing to turn into cards."
 msgstr ""
 
 #: ink/board/view.lua
@@ -4778,6 +4905,11 @@ msgstr ""
 
 #: ink/framecover.lua
 msgid "Oak"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+#, lua-format
+msgid "Of the %1 annotations, %2 already have a card. %3 of those have a note: the cards are updated, so nothing is asked about them. %4 have no note and are settled here."
 msgstr ""
 
 #: ink/view/settings.lua
@@ -5165,12 +5297,22 @@ msgstr ""
 msgid "Passage"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
 #: ink/reader/cardsbook.lua
 msgid "Passage as the answer"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
+msgid "Passage as the answer: the passage on the back, the question written later."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
 #: ink/reader/cardsbook.lua
 msgid "Passage as the question"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "Passage as the question: the passage on the front, the answer written on the card later."
 msgstr ""
 
 #: ink/launcher.lua
@@ -5398,11 +5540,16 @@ msgstr ""
 msgid "Prerelease"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
 #: ink/cards/ui/base.lua
 #: ink/ui/thumbgrid.lua
 #: ink/view/imagebrowser.lua
 #: ink/view/stickers.lua
 msgid "Prev"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "Prev / Next: go back or on without settling this one."
 msgstr ""
 
 #: ink/actions.lua
@@ -5431,6 +5578,7 @@ msgstr ""
 msgid "Purple"
 msgstr ""
 
+#: ink/cards/fromnotes.lua
 #: ink/reader/cardsbook.lua
 msgid "Put [square brackets] round each word or phrase to hide. Each one is a gap on the card."
 msgstr ""
@@ -5638,6 +5786,22 @@ msgstr ""
 
 #: ink/view/dialogs.lua
 msgid "Replace it?"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "Replace the rest"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "Replace the rest: the same as Replace with a new card, for every one not yet settled."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "Replace with a new card"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "Replace with a new card: a new card is made, and the old one goes to the trash."
 msgstr ""
 
 #: ink/notebookcover.lua
@@ -6178,6 +6342,18 @@ msgstr ""
 
 #: ink/view/menus.lua
 msgid "Snap to grid"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "So a highlight with both a question and a note becomes a question card, the note unused, and one that also has words picked out becomes a card with those words covered."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "So a run left untouched keeps every one of them as it is: no new card is made, and the old cards stay."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "So a run left untouched makes every one of them with the passage as the question, the answer written later."
 msgstr ""
 
 #: ink/brushes.lua
@@ -6754,6 +6930,10 @@ msgstr ""
 msgid "The button keeps the one you pick. Hold it to switch again."
 msgstr ""
 
+#: ink/cards/fromnotes.lua
+msgid "The cards could not be updated."
+msgstr ""
+
 #: ink/view/textformat.lua
 msgid "The clipboard is empty."
 msgstr ""
@@ -6904,6 +7084,10 @@ msgstr ""
 msgid "The notebook this leads to is no longer there."
 msgstr ""
 
+#: ink/cards/fromnotes.lua
+msgid "The old cards could not be removed."
+msgstr ""
+
 #: ink/view/sync.lua
 #, lua-format
 msgid "The other reader's version: %1, %2"
@@ -6976,6 +7160,26 @@ msgstr ""
 
 #: ink/sync/errors.lua
 msgid "The repository was not found, or the access token cannot see it."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "The rest as the answer"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "The rest as the answer: the same as Passage as the answer, for every one not yet settled."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "The rest as the question"
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "The rest as the question: the same as Passage as the question, for every one not yet settled."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "The rest need no asking, as their cards follow from what they are. One annotation can have more than one of these, and they are taken in this order -- words picked out first, then a question, then a note:"
 msgstr ""
 
 #: ink/reader/roomsui.lua
@@ -7672,6 +7876,10 @@ msgstr ""
 
 #: ink/reader/hlcolour.lua
 msgid "What each colour means to you. It shows with the colour when you change a highlight's colour."
+msgstr ""
+
+#: ink/cards/fromnotes.lua
+msgid "What for?"
 msgstr ""
 
 #: ink/reader/roomtool.lua

@@ -141,6 +141,10 @@ msgstr "待上传云端的 %1"
 msgid "%1 will wait until closed"
 msgstr "%1 将等到关闭后再同步"
 
+#: ink/cards/fromnotes.lua
+msgid "%1 of %2 annotations have no note, no question and no words picked: each is settled here. Discard leaves that one out. Make the cards stops asking and writes them from here on: what is left is the passage as the question, and the answer is written on the card later."
+msgstr "%2 条标注中有 %1 条为裸高亮，无法区分卡片类型，请逐条确认。点击「丢弃」则丢弃该条；点击「制作卡片」则跳过后续确认，以确认过的为准，未确认的默认作为问题写入卡片，答案需后续自己补充。"
+
 #: ink/view/sync.lua
 #, lua-format
 msgid "%1, %2"
@@ -151,6 +155,14 @@ msgstr "%1，%2"
 #, lua-format
 msgid "%d cards"
 msgstr "%d 张卡片"
+
+#: ink/cards/fromnotes.lua
+msgid "%d cards added."
+msgstr "已添加 %d 张卡片。"
+
+#: ink/cards/fromnotes.lua
+msgid "%d cards made, but the deck could not be saved."
+msgstr "已制作 %d 张卡片，但卡组保存失败。"
 
 #: ink/cards/ui/review.lua
 #, lua-format
@@ -248,6 +260,10 @@ msgstr "收到 %d 个笔记本，保存在 %s。是否现在打开其中一个�
 #, lua-format
 msgid "%d notebooks from PDFs"
 msgstr "源自 PDF 的 %d 个笔记本"
+
+#: ink/cards/fromnotes.lua
+msgid "%d of %d"
+msgstr "第 %d 个，共 %d 个"
 
 #: ink/view/share.lua
 #, lua-format
@@ -349,6 +365,10 @@ msgstr "笔菜单里的 + 先问种类（勾线笔、中性笔、圆珠笔、钢
 #: ink/view/cards.lua
 msgid "1 card"
 msgstr "1 张卡片"
+
+#: ink/cards/fromnotes.lua
+msgid "1 card added."
+msgstr "已添加 1 张卡片。"
 
 #: ink/view/share.lua
 msgid "1 file received"
@@ -2091,6 +2111,10 @@ msgstr "详情"
 #: ink/view/textformat.lua
 msgid "Direction"
 msgstr "方向"
+
+#: ink/cards/fromnotes.lua
+msgid "Discard"
+msgstr "丢弃"
 
 #: ink/view/sync.lua
 msgid "Disconnect"
@@ -4000,6 +4024,10 @@ msgstr "腾出空间"
 msgid "Make room works in books whose text reflows, shown one page at a time."
 msgstr "腾出空间功能适用于文字可重排、单页显示的书籍。"
 
+#: ink/cards/fromnotes.lua
+msgid "Make the cards"
+msgstr "制作卡片"
+
 #: ink/sync/errors.lua
 msgid "Make the notebook smaller, for example by splitting it. It stays on this reader."
 msgstr "缩小笔记本体积（例如拆分笔记本），文件保留在本机。"
@@ -4404,6 +4432,10 @@ msgstr "这里没有PDF或文件夹。"
 #: ink/view/sync.lua
 msgid "No camera? Open this address in any browser:"
 msgstr "没有摄像头？在浏览器打开该地址："
+
+#: ink/cards/fromnotes.lua
+msgid "No card could be made."
+msgstr "没能制作任何卡片。"
 
 #: ink/view/cards.lua
 msgid "No card was made."
@@ -5663,10 +5695,6 @@ msgstr "将其中一个重命名。"
 #: ink/view/stickers.lua
 msgid "Rename…"
 msgstr "重命名…"
-
-#: ink/view/dialogs.lua
-msgid "Replace"
-msgstr "替换"
 
 #: ink/view/dialogs.lua
 msgid "Replace it?"
@@ -7725,6 +7753,10 @@ msgstr "接收文件不完整或损坏，已丢弃。"
 msgid "What each colour means to you. It shows with the colour when you change a highlight's colour."
 msgstr "你自定义的颜色备注，修改高亮颜色时一同显示。"
 
+#: ink/cards/fromnotes.lua
+msgid "What for?"
+msgstr "说明"
+
 #: ink/reader/roomtool.lua
 msgid "What is in this room: delete it, or keep it where it is and let it follow the text?"
 msgstr "对这个文本框：删除，还是保留并跟随正文流动？"
@@ -8193,3 +8225,183 @@ msgstr "‹ 终点"
 #: ink/reader/hlcolour.lua
 msgid "‹ Start"
 msgstr "‹ 起点"
+
+#: ink/cards/fromnotes.lua
+msgid "The old cards could not be removed."
+msgstr "没能删除旧卡片。"
+
+#: ink/cards/fromnotes.lua
+msgid "Replace with a new card"
+msgstr "替换为新卡"
+
+#: ink/cards/fromnotes.lua
+msgid "Keep the old card"
+msgstr "保留原卡"
+
+#: ink/cards/fromnotes.lua
+msgid "These annotations already have cards in this deck. Replace makes a new card in place of the old one, which goes to the trash; Keep leaves the old card and drops that annotation from this run."
+msgstr "这些标注在这个卡组里已经有卡片。选「替换为新卡」会用新卡取代旧卡，旧卡放进回收站；选「保留原卡」则保留旧卡，这次不再为这条制卡。"
+
+#: ink/view/dialogs.lua
+msgid "Replace"
+msgstr "替换"
+
+#: ink/cards/fromnotes.lua
+msgid "1 old card removed."
+msgstr "删除了 1 张旧卡。"
+
+#: ink/cards/fromnotes.lua
+msgid "%d old cards removed."
+msgstr "删除了 %d 张旧卡。"
+
+#: ink/cards/fromnotes.lua
+msgid "1 page deleted for good"
+msgstr "永久删除了 1 页"
+
+#: ink/cards/fromnotes.lua
+msgid "%d pages deleted for good"
+msgstr "永久删除了 %d 页"
+
+#: ink/cards/fromnotes.lua
+msgid "Nothing to turn into cards."
+msgstr "没有可制作成卡片的内容。"
+
+#: ink/cards/fromnotes.lua
+msgid "1 card updated."
+msgstr "更新了 1 张卡片。"
+
+#: ink/cards/fromnotes.lua
+msgid "%d cards updated."
+msgstr "更新了 %d 张卡片。"
+
+#: ink/cards/fromnotes.lua
+msgid "The cards could not be updated."
+msgstr "卡片无法更新。"
+
+#: ink/cards/fromnotes.lua
+msgid "Duplicates (%1 of %2)"
+msgstr "重复确认（%1/%2）"
+
+#: ink/cards/fromnotes.lua
+msgid "Card kind (%1 of %2)"
+msgstr "卡型确认（%1/%2）"
+
+#: ink/cards/fromnotes.lua
+msgid "%1 of the %2 annotations to be made into cards have no note, no question and no words picked out -- a bare highlight, whose card the plugin cannot work out. They are settled here one by one. Make the cards goes on without asking about the rest: what is left is the passage as the question, and the answer is written on the card later. The others need no asking, as their cards follow from what they have: a highlight with a note -- the passage is the question, the note the answer; a highlight with a question -- the question is the question, the passage the answer; a highlight with words picked out -- a card with those words covered."
+msgstr "待制卡的 %2 条中，%1 条是裸高亮（没有笔记、没有问题、没有挖空），插件无法判断该制成什么卡，需要在这里逐条确认。点击「制作卡片」会跳过后续所有卡型确认，尚未确认的部分全部按默认「原文作为问题」执行。其余不需要确认，因为它们的卡型由内容直接决定：带笔记的高亮——原文为问题，笔记为答案；有问题的高亮——问题作为问题，原文作为答案；有挖空的高亮——作为遮挡词语卡片。"
+
+#: ink/cards/fromnotes.lua
+msgid "The rest need no asking, as their cards follow from what they are. One annotation can have more than one of these, and they are taken in this order -- words picked out first, then a question, then a note:"
+msgstr "其余不需要确认，因为它们的卡型由内容直接决定。同一条标注可能同时具备多项条件，按以下优先级取第一项——挖空最先，其次问题，最后笔记："
+
+#: ink/cards/fromnotes.lua
+msgid "1. Words picked out: the card covers them in the passage, the rest stays readable."
+msgstr "1. 有挖空：制成遮挡词语卡片，只遮挡选中的词，其余保持可读。"
+
+#: ink/cards/fromnotes.lua
+msgid "So a highlight with both a question and a note becomes a question card, the note unused, and one that also has words picked out becomes a card with those words covered."
+msgstr "所以同时有问题和笔记的高亮，会制成问题卡片，笔记不参与；如果它还有挖空，则制成遮挡词语卡片。"
+
+#: ink/cards/fromnotes.lua
+msgid "Make 1 new card, in which deck?"
+msgstr "将制作 1 张新卡片，放进哪个卡组？"
+
+#: ink/cards/fromnotes.lua
+msgid "Make %d new cards, in which deck?"
+msgstr "将制作 %d 张新卡片，放进哪个卡组？"
+
+#: ink/cards/fromnotes.lua
+msgid "1 card already there is updated as well."
+msgstr "将同时更新 1 张已有卡片"
+
+#: ink/cards/fromnotes.lua
+msgid "%d cards already there are updated as well."
+msgstr "将同时更新 %d 张已有卡片"
+
+#: ink/cards/fromnotes.lua
+msgid "3. A note: the card is updated, if it is already there -- the passage is the question, the note the answer."
+msgstr "3. 有笔记：原文作为问题，笔记作为答案；如果卡片已存在，则直接更新原卡片。"
+
+#: ink/cards/fromnotes.lua
+msgid "2. A question: the question is the question, the passage the answer, and a note under the passage when there is one."
+msgstr "2. 有问题：问题作为问题，原文作为答案；如果有笔记，笔记接在原文之后。"
+
+#: ink/cards/fromnotes.lua
+msgid "Replace the rest"
+msgstr "其余全部替换为新卡"
+
+#: ink/cards/fromnotes.lua
+msgid "Keep the rest"
+msgstr "其余全部保留原卡"
+
+#: ink/cards/fromnotes.lua
+msgid "The rest as the question"
+msgstr "其余全部作为问题"
+
+#: ink/cards/fromnotes.lua
+msgid "The rest as the answer"
+msgstr "其余全部作为答案"
+
+#: ink/cards/fromnotes.lua
+msgid "Of the %1 annotations, %2 already have a card. %3 of those have a note: the cards are updated, so nothing is asked about them. %4 have no note and are settled here."
+msgstr "已选择的 %1 条标注中，%2 条在 Ink Away 卡片中已经存在。其中有笔记的 %3 条，会直接更新原卡片，不再询问；没有笔记的 %4 条，需要在这里逐条确认。"
+
+#: ink/cards/fromnotes.lua
+msgid "%1 of the %2 annotations to be made into cards have no note, no question and no words picked out -- a bare highlight, whose card the plugin cannot work out, so they are settled here one by one."
+msgstr "待制卡的 %2 条中，%1 条是裸高亮（没有笔记、没有问题、没有挖空），插件无法判断该制成什么卡，需要在这里逐条确认。"
+
+#: ink/cards/fromnotes.lua
+msgid "Replace with a new card: a new card is made, and the old one goes to the trash."
+msgstr "替换为新卡：制作一张新卡片，旧卡片删除。"
+
+#: ink/cards/fromnotes.lua
+msgid "Keep the old card: no new card is made, and the old one stays as it is."
+msgstr "保留原卡：不制作新卡片，旧卡片原样保留。"
+
+#: ink/cards/fromnotes.lua
+msgid "Prev / Next: go back or on without settling this one."
+msgstr "上一项 / 下一项：不处理这一条，直接回退或前进。"
+
+#: ink/cards/fromnotes.lua
+msgid "Replace the rest: the same as Replace with a new card, for every one not yet settled."
+msgstr "其余全部替换为新卡：对所有尚未确认的条目，执行「替换为新卡」。"
+
+#: ink/cards/fromnotes.lua
+msgid "Keep the rest: the same as Keep the old card, for every one not yet settled."
+msgstr "其余全部保留原卡：对所有尚未确认的条目，执行「保留原卡」。"
+
+#: ink/cards/fromnotes.lua
+msgid "Cancel: nothing is done at all."
+msgstr "取消：什么都不做。"
+
+#: ink/cards/fromnotes.lua
+msgid "So a run left untouched keeps every one of them as it is: no new card is made, and the old cards stay."
+msgstr "所以如果最后都没确认，则全部按「保留原卡」处理：不制作新卡片，旧卡片原样保留。"
+
+#: ink/cards/fromnotes.lua
+msgid "Passage as the question: the passage on the front, the answer written on the card later."
+msgstr "原文作为问题：原文放在正面，答案以后再写。"
+
+#: ink/cards/fromnotes.lua
+msgid "Passage as the answer: the passage on the back, the question written later."
+msgstr "原文作为答案：原文放在背面，问题以后再写。"
+
+#: ink/cards/fromnotes.lua
+msgid "Hide words: the words in [brackets] are covered, the rest stays readable."
+msgstr "遮挡词语：把 [方括号] 里选中的词遮挡起来，其余保持可读。"
+
+#: ink/cards/fromnotes.lua
+msgid "Discard: no card is made for it."
+msgstr "丢弃：不为它制作卡片。"
+
+#: ink/cards/fromnotes.lua
+msgid "The rest as the question: the same as Passage as the question, for every one not yet settled."
+msgstr "其余全部作为问题：对所有尚未确认的条目，执行「原文作为问题」。"
+
+#: ink/cards/fromnotes.lua
+msgid "The rest as the answer: the same as Passage as the answer, for every one not yet settled."
+msgstr "其余全部作为答案：对所有尚未确认的条目，执行「原文作为答案」。"
+
+#: ink/cards/fromnotes.lua
+msgid "So a run left untouched makes every one of them with the passage as the question, the answer written later."
+msgstr "所以如果最后都没确认，则全部按「原文作为问题」处理：原文放在正面，答案以后再写。"

@@ -782,7 +782,8 @@ end
 
 -- Pick a deck in a sheet: the last one used first, then the others, and New
 -- deck. cb(path). With no deck yet, the new deck's name is asked straight away.
-function InkAwayView:cardsChooseDeck(title, cb)
+-- `note` says what the run does besides making cards (see chooseFromList).
+function InkAwayView:cardsChooseDeck(title, cb, note)
     local decks = self:cardsDecks()
     if #decks == 0 then
         return self:promptText{ title = _("New deck"), input = "", hint = _("Name, e.g. Spanish verbs"),
@@ -804,7 +805,7 @@ function InkAwayView:cardsChooseDeck(title, cb)
     for _i, d in ipairs(decks) do if d.path == last then items[1] = item(d, true) end end
     for _i, d in ipairs(decks) do if d.path ~= last then items[#items + 1] = item(d) end end
     self:chooseFromList{ title = title or _("Add to which deck?"), items = items, field = "_cards_choose",
-        close_text = _("Cancel"),
+        note = note, close_text = _("Cancel"),
         footer = { { label = "+ " .. _("New deck\u{2026}"), cb = function()
             self:cardsNewDeckPrompt(function(path) cb(path) end)
         end } } }
