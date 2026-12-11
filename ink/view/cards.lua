@@ -605,6 +605,16 @@ function InkAwayView:cardsResetAsk(doc, page, cb)
         end }
 end
 
+-- Take pages `indexes` out of deck `doc` and save it: the pages into the trash and off
+-- the notebook (InkAwayView:pagesToTrash, which both the card screens and the notebook
+-- overview go through), then the deck saved here as the cards save -- which clears what
+-- they cached, drops the thumbnails and tells the cloud sync. Returns true, or nil.
+function InkAwayView:cardsDeletePages(doc, indexes, quiet)
+    local touched = self:pagesToTrash(doc.path, doc.nb, indexes, quiet)
+    if doc.open then self:nbLoad() end
+    return self:cardsSave(doc, touched, true)
+end
+
 -- Delete a card (its page goes to the trash), after asking. A deck keeps one
 -- page: the last card is emptied instead.
 function InkAwayView:cardsDeleteAsk(doc, page, cb)
@@ -615,16 +625,8 @@ function InkAwayView:cardsDeleteAsk(doc, page, cb)
         local index
         for i, p in ipairs(nb.pages) do if p == page then index = i end end
         if not index then return end
-        if nb:count() <= 1 then
-            if not self:trashPage(doc.path, nb, index) then return end
-            page.ops, page.card = {}, nil
-            page.modified = os.time()
-        else
-            if not self:trashPage(doc.path, nb, index) then return end
-            nb:takePage(index)
-        end
-        if doc.open then self:nbLoad() end
-        self:cardsSave(doc, { page }, true)
+        -- (the same path as deleting several, which a deck's last page empties)
+        self:cardsDeletePages(doc, { index })
         if cb then cb() end
     end }
 end

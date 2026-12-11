@@ -749,10 +749,13 @@ function InkAwayView:overviewDeletePicked()
     self:ask{ title = #list == 1 and _("Delete this page?") or string.format(_("Delete these %d pages?"), #list),
         text = days, ok_text = _("Delete"), ok_icon = "trash", on_ok = function()
         self:editNotebookAt(path, function(n)
-            for _, page in ipairs(list) do
+            -- (the pages in one go, as the card screens delete theirs)
+            local at = {}
+            for _i, page in ipairs(list) do
                 local i = indexOf(n, page)
-                if i and self:trashPage(path, n, i) then n:takePage(i) end
+                if i then at[#at + 1] = i end
             end
+            self:pagesToTrash(path, n, at)
         end)
         self._ov.picked = {}
         self:refreshOverview()

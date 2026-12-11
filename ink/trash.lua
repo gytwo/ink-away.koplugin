@@ -214,6 +214,41 @@ function Trash.putPage(root, nb_path, nb, i)
     return item
 end
 
+-- Keep several pages of notebook `nb` (at `path`) in the trash at once: the entries
+-- are read and written once for all of them, where putPage does it for each (deleting
+-- twenty cards in a deck read and wrote the trash index twenty times). Each page is
+-- written as putPage writes one. Returns the items kept, and how many could not be.
+function Trash.putPages(root, nb_path, nb, indexes)
+    local kept, failed = {}, 0
+    if not Storage.ensureDir(dirOf(root)) then return kept, #(indexes or {}) end
+    local data = load(root)
+    for _i, i in ipairs(indexes or {}) do
+        local page = nb.pages[i]
+        if not page then failed = failed + 1 else
+            local id = newId(root, data)
+            local style = nb.pageTemplate and nb:pageTemplate(i).style or nil
+            local ok, err = Storage.writeAtomic(Storage.join(dirOf(root), id .. ".page"), Project.encode({
+                page = page, style = style, w = nb.w, h = nb.h, template = nb.template }))
+            if not ok then
+                failed = failed + 1
+            else
+                local prev, nxt = nb.pages[i - 1], nb.pages[i + 1]
+                local item = { id = id, kind = "page", from = nb_path, when = Trash.now(),
+                    name = page.title or "", notebook = Storage.stem(nb_path), page = i,
+                    prev = prev and prev.id, next = nxt and nxt.id, page_id = page.id }
+                data.items[#data.items + 1] = item
+                kept[#kept + 1] = item
+            end
+        end
+    end
+    if #kept > 0 and not save(root, data) then
+        -- (nothing kept: the pages stay where they are)
+        for _i, item in ipairs(kept) do os.remove(Storage.join(dirOf(root), item.id .. ".page")) end
+        return {}, failed + #kept
+    end
+    return kept, failed
+end
+
 -- Where a page goes back in `nb`: after the page it followed, else before the
 -- one it preceded, else at its old number.
 function Trash.pageSlot(nb, item)
