@@ -696,13 +696,16 @@ function InkAwayView:textToolTouch(pos)
             self:refreshTextBox("ui")
             return true
         else
-            self:finishTextEdit(true)   -- tapped away: commit and leave
-            -- a finger that palm rejection keeps from writing only closes the box
-            if self:navFinger(pos) then return true end
-            -- a tap on another box opens it; anywhere else it only closes this
-            -- one, so the keyboard does not come straight back
+            -- a tap on another box leaves this one and opens that one, and a finger
+            -- does that too: a box takes a finger as Done and Format do. So the box
+            -- is looked for before the finger is taken for a navigating one -- a
+            -- finger that palm rejection keeps from writing otherwise only closes
+            -- this box, and so does a tap on nothing, so the keyboard does not come
+            -- straight back.
             local cx, cy = self:toCanvasClamped(pos.x, pos.y)
-            if not self:textOpAt(cx, cy) then return true end
+            local other = self:textOpAt(cx, cy)
+            self:finishTextEdit(true)   -- tapped away: commit and leave
+            if not other then return true end
         end
     end
     -- not editing (or just finished): tick a checklist's box, edit an existing

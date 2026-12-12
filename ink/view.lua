@@ -619,6 +619,13 @@ function InkAwayView:onIaTouch(_, ges)
     -- reaches the page as a UI contact, and Done, Format and the box take a
     -- finger too, so neither is a navigating finger here (see textToolTouch)
     if self.editing_text and self.tool == "text" then return self:textToolTouch(pos) end
+    if self.tool == "text" and self:hitTestText(pos.x, pos.y) then
+        -- and a box already on the page is opened by a finger as well, not only by
+        -- the pen: it is the one thing with the text tool a finger does to the page,
+        -- as Done and Format are while one is open. Anywhere else the finger
+        -- navigates, as below.
+        return self:textToolTouch(pos)
+    end
     local fmode = self:fingerOnPage()
     if fmode then   -- a finger navigates (or does nothing) while the pen writes
         self._finger_nav = { mode = fmode, x = pos.x, y = pos.y, lx = pos.x, ly = pos.y }
