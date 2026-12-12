@@ -84,6 +84,14 @@ function InkAwayView:cardsEnd()
         self:nbLoad()
         UIManager:setDirty(self, "ui")
     end
+    -- Cards was all that was asked for when they were opened (see onShow): leaving
+    -- them leaves Ink Away too, rather than uncovering what it was started over and
+    -- asking to be closed again. Closed here, in the same turn the cards went, so
+    -- nothing under them is drawn on the way out.
+    if self._cards_only then
+        self._cards_only = nil
+        if not (self._cards or self.closing) then self:closeCanvas() end
+    end
 end
 
 -- The deck at `path`: { nb, path, open, data, cache }. The open notebook is
@@ -448,6 +456,13 @@ function InkAwayView:cardsCloseAll()
     local list = {}
     for i, s in ipairs(c.screens) do list[i] = s end
     for i = #list, 1, -1 do UIManager:close(list[i]) end
+    -- Cards was all that was asked for when they were opened (see onShow): leaving
+    -- them leaves Ink Away too. Closed here, in the same turn the screens went, so
+    -- what they were opened over is never drawn on the way out.
+    if self._cards_only and not self.closing then
+        self._cards_only = nil
+        self:closeCanvas()
+    end
 end
 
 -- Cards: the home of the decks. o.deck opens that deck over it.
@@ -554,6 +569,9 @@ end
 -- Open deck `path` in the canvas, on the card page with id `id` (to write on
 -- it), or on a new card page when `id` is nil and `new` is set.
 function InkAwayView:cardsOpenAt(path, id, new)
+    -- (the notebook is what is being worked on now, so leaving Cards does not leave
+    -- Ink Away -- see cardsEnd)
+    self._cards_only = nil
     self:cardsCloseAll()
     if self._library then self._library:close() end
     UIManager:nextTick(function()

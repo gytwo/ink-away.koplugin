@@ -408,13 +408,16 @@ function InkAwayView:onShow()
     if self._library_on_show then
         self._library_on_show = nil
         self:openLibrary()
-        if self.show_cards then
-            self.show_cards = nil
-            self:openCards()
-        end
     elseif self._overview_on_show then
         self._overview_on_show = nil
         self:openOverview()
+    end
+    if self.show_cards then
+        -- (Cards was the whole of what was asked for, not opened from the library:
+        -- closing them leaves Ink Away altogether -- see cardsEnd)
+        self.show_cards = nil
+        self._cards_only = true
+        self:openCards()
     end
     if self._note_on_show then   -- shown over the canvas (and the library)
         self:tell(self._note_on_show)

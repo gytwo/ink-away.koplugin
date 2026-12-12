@@ -613,9 +613,11 @@ end
 
 -- Open the canvas, with the library on top when `library` is set, or on the
 -- document at `path`; `cards` opens the flashcards over it. Returns the view.
--- The flashcards, over the library.
+-- The flashcards, on their own: the library is where they are reached from inside
+-- Ink Away, and putting it under them here would only be something to close again
+-- before getting back to the book.
 function InkAway:onInkAwayCards()
-    self:openCanvas(true, nil, true)
+    self:openCanvas(false, nil, true)
     return true
 end
 
