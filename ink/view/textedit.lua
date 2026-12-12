@@ -15,6 +15,7 @@ local InkGeom = require("ink/geom")
 local Notebook = require("ink/notebook")
 local Paint = require("ink/paint")
 local Text = require("ink/text")
+local TextBox = require("ink/view/textbox")
 local Turn = require("ink/turn")
 
 local Screen = Device.screen
@@ -334,7 +335,11 @@ function InkAwayView:showTextKeyboard()
     local view = self
     local inputbox = {
         parent = self,
-        addChars = function(_, s) view:textAddChars(s) end,
+        -- The characters to add: the keyboard's own keys call inputbox:addChars(key),
+        -- the box and then the key, while a Chinese keyboard's input method, which
+        -- wraps this table, calls addChars:raw_method_call(char) with the characters
+        -- alone -- so either argument is the one meant.
+        addChars = function(a, b) view:textAddChars(b ~= nil and b or a) end,
         delChar = function() view:textDelChar() end,
         delWord = function() view:textDelChar() end,
         delToStartOfLine = function() view:textDelToBOL() end,
@@ -347,6 +352,8 @@ function InkAwayView:showTextKeyboard()
         scrollUp = function() end,
         scrollDown = function() end,
     }
+    -- The box as the keyboards' input methods expect it (see ink/view/textbox.lua).
+    TextBox.attach(inputbox, self)
     local kb = VirtualKeyboard:new{ keyboard_layer = 2, inputbox = inputbox }
     -- the keyboard closes itself on Back (Esc on a keyboard): forget it then,
     -- so the box knows it is gone and a physical keyboard types on
