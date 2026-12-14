@@ -43,7 +43,7 @@ function Cover:setup()
         -- `g` is the group: parts sharing one are asked together, as one question
         self.rects[#self.rects + 1] = { x = m.x, y = m.y, w = m.w, h = m.h, id = m.id, g = m.g or m.id }
     end
-    self.mode = card.mode == "all" and "all" or "one"
+    self.mode = card.mode == "one" and "one" or "all"
     self.history = {}
     self.colour = self.host:cardsColour(self.doc.nb.deck)
     -- The title bar carries a second line of help here (how to group), so it is

@@ -112,12 +112,42 @@ end
 -- carries nothing to ask.
 function FromNotes.spec(e)
     if type(e) ~= "table" or e.skip then return nil end
-    local passage = tostring(e.passage or "")
-    if passage == "" then return nil end
     local src = e.src
     -- (what is written under a side: a name, never a table or a function, which would
     -- show on the card as its address)
     local label = type(e.label) == "string" and e.label or nil
+    -- Ink on a book's page as a side of the card (ink/annot/preview.lua gives it as
+    -- { ops, box }): an entry can bring one where a passage of words would go -- the
+    -- drawing is the card, not something read off the page -- so it needs no passage to
+    -- fall back on. `question` may come with it, to go on the other side.
+    if type(e.front) == "table" or type(e.back) == "table" then
+        local question = tostring(e.question or "")
+        local spec = { src = src }
+        if type(e.front) == "table" and type(e.front.ops) == "table" and #e.front.ops > 0 then
+            spec.front = e.front
+            if question ~= "" then
+                spec.back_text = { text = question, label = label }
+            elseif tostring(e.note or "") ~= "" then
+                spec.back_text = { text = e.note, label = label }
+            end
+        elseif type(e.back) == "table" and type(e.back.ops) == "table" and #e.back.ops > 0 then
+            spec.back = e.back
+            if question ~= "" then
+                spec.front_text = { text = question, label = label }
+            elseif tostring(e.note or "") ~= "" then
+                spec.front_text = { text = e.note, label = label }
+            end
+        else
+            return nil
+        end
+        if type(e.masks) == "table" then
+            spec.masks = e.masks
+            spec.mode = e.mode
+        end
+        return spec
+    end
+    local passage = tostring(e.passage or "")
+    if passage == "" then return nil end
     if e.hide then
         local marked = e.hidden_text or FromNotes.markHidden(passage, e.phrases)
         if not Make.hasHidden(marked) then return nil end
@@ -182,12 +212,22 @@ end
 -- Does this card come from the same annotation as `e`? The passage's position in the
 -- book says so: the same annotation is read at the same place every time, and the
 -- book's checksum keeps a position in one book from matching a position in another.
-local function sameSource(src, e)
+local function sameSource(src, e, card_kind)
     local want = type(e) == "table" and e.src
     if type(src) ~= "table" or type(want) ~= "table" then return false end
     if src.pos0 == nil or want.pos0 == nil then return false end
     if tostring(src.pos0) ~= tostring(want.pos0) then return false end
     if src.md5 and want.md5 and src.md5 ~= want.md5 then return false end
+    -- An entry that says where it puts its ink is the card of that kind only: the same ink
+    -- makes a question card (front: the question, back: the drawing) and a cover card (the
+    -- drawing itself, parts of it hidden) -- two cards of one place. Without this, making
+    -- the second is told it is already there, because the first one is.
+    -- (`side`: where an entry puts its ink. A passage of words has none, and is asked
+    -- about as before: one annotation, one card.)
+    if e and e.side then
+        local want_kind = e.side == "front" and "cover" or "basic"
+        if card_kind and card_kind ~= want_kind then return false end
+    end
     return true
 end
 
@@ -208,7 +248,8 @@ function FromNotes.findExisting(decks, entries)
                 if not seen then
                     for i, page in ipairs(doc.nb.pages or {}) do
                         local card = page.card
-                        if type(card) == "table" and sameSource(card.src, e) then
+                        if type(card) == "table"
+                                and sameSource(card.src, e, card.kind or "basic") then
                             out[#out + 1] = { entry = e, path = path, index = i, page = page, card = card }
                             break
                         end
