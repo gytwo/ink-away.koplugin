@@ -21,6 +21,8 @@ timers and input hooks.
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local UIManager = require("ui/uimanager")
+local InputContainer = require("ui/widget/container/inputcontainer")
+local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
 local logger = require("logger")
@@ -42,6 +44,8 @@ local ReaderInkView = InkAwayView:extend{
     reader_mode = true,
     over_book = true,    -- opened over a book: the reader keeps its orientation
     book = nil,          -- ink/reader/book.lua
+    -- (a finger's gestures go on to the reader: see onIaPan / onIaSwipe below)
+    stop_events_propagation = false,
     -- beside its notes (#98): `bounds`, the part of the screen the view keeps to
     -- (at the top left), the notes showing beside it; `page_rect`, the book's
     -- part, where it draws; `bar_side` and `bar_thick`, its toolbar in the notes'
@@ -832,43 +836,7 @@ end
 -- toggles KOReader's own bookmark on the page shown.
 function ReaderInkView:fabAction(kind)
     if kind == "pagenum" then return end
-    if kind == "dogear" then return self:toggleBookmark() end
     return InkAwayView.fabAction(self, kind)
-end
-
--- The page bookmarked, with the toolbar over the corner where the reader draws
--- its dog-ear (at the top, or on the right): a small fold at the page's own
--- corner instead, so a tap there shows what it did (#95).
-function ReaderInkView:paintDogear(bb)
-    local d = self:dogearRect()
-    local view = self.book and self.book.ui and self.book.ui.view
-    if not (d and view and view.dogear_visible) then return end
-    if d.y <= 0 and d.x + d.w >= self.screen_w then return end   -- (the reader's own shows)
-    local s = Screen:scaleBySize(22)
-    local x1, y0 = d.x + d.w, d.y
-    for i = 0, s - 1 do
-        bb:paintRect(x1 - s + i, y0 + i, s - i, 1, Blitbuffer.COLOR_BLACK)
-    end
-end
-
--- The page's top right corner, where a tap toggles the dog-ear as it does in
--- the reader (#95: a bookmark without closing the toolbar). As small as the
--- reader's own bookmark zone or 64 px (scaled), whichever is smaller, so the
--- corner keeps room for writing; a stroke that starts there still draws (it is
--- a floating control, see penFabFrame). nil on a viewer plugin's page.
-function ReaderInkView:dogearRect()
-    local v = self.view
-    if not v or self.book.surface then return nil end
-    -- (an open text box's Done and Format, and a selection's handles, can sit there)
-    if self.editing_text or self.selection then return nil end
-    local zone_w, zone_h = 0.1, 0.1
-    local G = rawget(_G, "G_defaults")
-    local z = G and G.readSetting and G:readSetting("DTAP_ZONE_BOOKMARK")
-    if type(z) == "table" and tonumber(z.w) and tonumber(z.h) then zone_w, zone_h = z.w, z.h end
-    local cap = Screen:scaleBySize(64)
-    local w = math.max(Screen:scaleBySize(24), math.min(cap, math.floor(self.screen_w * zone_w)))
-    local h = math.max(Screen:scaleBySize(24), math.min(cap, math.floor(self.screen_h * zone_h)))
-    return { x = v.area_x + v.area_w - w, y = v.area_y, w = w, h = h }
 end
 
 function ReaderInkView:fabHold(kind)
@@ -1019,6 +987,174 @@ function ReaderInkView:nbGo(dir)
 end
 function ReaderInkView:pageSwipes() return true end
 function ReaderInkView:sidewaysRoom() return false end
+
+-- The rule for a finger's gesture: the view takes what it is the view's to do -- a tap
+-- on a picture, a shape or a text box of its own, its toolbar -- and anything else is
+-- the reader's: a page turn, a highlight's own menu, the reader's settings' gestures.
+-- UIManager sends a Gesture event only to the topmost widget (and to widgets flagged
+-- active), so the reader is not asked for it by itself: it is asked here, through its
+-- touch zones, the way the reader matches them for its own gestures.
+function ReaderInkView:onGesture(ev)
+    if InputContainer.onGesture(self, ev) then return true end
+    -- (the pen is fed as touches of its own, see InkAwayView:onStylusSlot; what is
+    -- left here that the view did not take is a finger's)
+    if self._pen_feeding then return end
+    local ui = self.book and self.book.ui
+    local zones = ui and ui._ordered_touch_zones
+    if not zones then return end
+    for _, tzone in ipairs(zones) do
+        if tzone.gs_range:match(ev) and tzone.handler(ev) then
+            return true
+        end
+    end
+end
+
+function ReaderInkView:onIaPan(_, ges)
+    if self._finger_nav and not self._pen_feeding then
+        return false
+    end
+    return InkAwayView.onIaPan(self, _, ges)
+end
+
+function ReaderInkView:onIaSwipe(_, ges)
+    if self._finger_nav and not self._pen_feeding then
+        self._finger_nav = nil
+        return false
+    end
+    return InkAwayView.onIaSwipe(self, _, ges)
+end
+
+function ReaderInkView:onIaPanRelease(_, ges)
+    if self._finger_nav and not self._pen_feeding then
+        self._finger_nav = nil
+        return false
+    end
+    return InkAwayView.onIaPanRelease(self, _, ges)
+end
+
+-- A navigating finger's tap: a picture, a shape or a text box of the view's own takes
+-- it (their menu); anything else -- a highlight under it, a word -- is the reader's.
+function ReaderInkView:onIaTap(_, ges)
+    if self._finger_nav and not self._pen_feeding and ges and ges.pos then
+        local nav = self._finger_nav
+        self._finger_nav = nil
+        local pos = ges.pos
+        if nav.mode == "navigate"
+                and (self:hitTestImage(pos.x, pos.y) or self:hitTestShape(pos.x, pos.y)
+                    or self:hitTestText(pos.x, pos.y)) then
+            return InkAwayView.onIaTap(self, _, ges)
+        end
+        return false
+    end
+    if self._finger_nav and not self._pen_feeding then
+        self._finger_nav = nil
+        return false
+    end
+    return InkAwayView.onIaTap(self, _, ges)
+end
+
+-- A navigating finger's hold: the same rule as its tap.
+function ReaderInkView:onIaHoldPan(_, ges)
+    if self._finger_nav and not self._pen_feeding then
+        return false
+    end
+    return InkAwayView.onIaHoldPan(self, _, ges)
+end
+
+function ReaderInkView:onIaHoldRel(_, ges)
+    if self._finger_nav and not self._pen_feeding then
+        self._finger_nav = nil
+        return false
+    end
+    return InkAwayView.onIaHoldRel(self, _, ges)
+end
+
+function ReaderInkView:onIaHold(_, ges)
+    if self._finger_nav and not self._pen_feeding then
+        local pos = ges and ges.pos
+        if pos and (self:hitTestImage(pos.x, pos.y) or self:hitTestShape(pos.x, pos.y)
+                or self:hitTestText(pos.x, pos.y)) then
+            return InkAwayView.onIaHold(self, _, ges)
+        end
+        return false
+    end
+    return InkAwayView.onIaHold(self, _, ges)
+end
+
+-- Two fingers and a pinch are the reader's: the view has no zoom or pan over a book.
+function ReaderInkView:onIaPinch(_, ges)
+    if not self._pen_feeding then return false end
+    return InkAwayView.onIaPinch(self, _, ges)
+end
+
+function ReaderInkView:onIaSpread(_, ges)
+    if not self._pen_feeding then return false end
+    return InkAwayView.onIaSpread(self, _, ges)
+end
+
+function ReaderInkView:onIaTwoPan(_, ges)
+    if not self._pen_feeding then return false end
+    return InkAwayView.onIaTwoPan(self, _, ges)
+end
+
+function ReaderInkView:onIaTwoPanRel(_, ges)
+    if not self._pen_feeding then return false end
+    return InkAwayView.onIaTwoPanRel(self, _, ges)
+end
+
+function ReaderInkView:onIaTwoTap(_, ges)
+    if not self._pen_feeding then return false end
+    return InkAwayView.onIaTwoTap(self, _, ges)
+end
+
+function ReaderInkView:onIaMultiSwipe(_, ges)
+    if not self._pen_feeding then return false end
+    return InkAwayView.onIaMultiSwipe(self, _, ges)
+end
+
+-- The reader turned the page itself (a finger's gesture let through to it, see onIaPan /
+-- onIaSwipe): draw the page it is on. The book has already moved, so no `book:turn`
+-- here; the view just reads the page again and repaints -- as much of turnPage below as
+-- a turn the view did not make can use.
+function ReaderInkView:pageTurnedByReader()
+    if self.closing or self.book.surface then return end
+    self:flushPending()
+    self:cancelShape()
+    if self.editing_text then self:finishTextEdit(true) end
+    self:resetLasso()
+    self:saveDocument()
+    self:loadBookPage()
+    self:composeCanvas()
+    self:renderView()
+    self._hl_preview, self._hl_strips = nil, nil
+    self._blit_rect, self._area_only, self._paint_all = nil, false, true
+    UIManager:setDirty(self, "partial")
+end
+
+-- An event the view does not handle goes on to the reader's modules: Dispatcher actions
+-- (category "none") are sent with UIManager:sendEvent, and that reaches the topmost
+-- widget only -- this view, over the book -- not the reader under it. The reader's
+-- modules are the ones with the handlers (QuickUI_ReaderSliders, the cloud library's
+-- settings, an annotation listing ...), so the view hands them over, the way the reader
+-- would have handed them to its modules (WidgetContainer:handleEvent propagates).
+-- The view's own events (its toolbar, a pen stroke) are consumed before this; a Gesture
+-- has been dealt with already in onGesture (its one pass to the reader is there).
+-- What is not handed over is what concerns this widget alone: its own closing (the
+-- reader's onCloseWidget would clear ReaderUI.instance -- closing the annotation mode
+-- would tear the reader down under itself), its show and its settings flush.
+local NOT_FOR_READER = {
+    onCloseWidget = true, onShow = true, onFlushSettings = true, onClose = true, onFree = true,
+}
+function ReaderInkView:handleEvent(event)
+    if WidgetContainer.handleEvent(self, event) then return true end
+    -- (an Event has no `name`: its handler is "on"..name, see ui/event.lua)
+    local h = event.handler
+    if h == "onGesture" or NOT_FOR_READER[h] then return end
+    local ui = self.book and self.book.ui
+    if ui and ui.handleEvent then
+        return ui:handleEvent(event)
+    end
+end
 
 -- No zoom or pan over a book: the reader's own zoom is used.
 function ReaderInkView:setZoom() return false end
@@ -1292,15 +1428,11 @@ function ReaderInkView:fabHit(px, py)
     -- the page number: a long press bookmarks (see pageNumberRect)
     local p = self:pageNumberRect()
     if p and InkGeom.inRect(px, py, p) then return "pagenum" end
-    -- the top right corner: a tap toggles the dog-ear (see dogearRect)
-    local d = self:dogearRect()
-    if d and InkGeom.inRect(px, py, d) then return "dogear" end
     return nil
 end
 
 -- The tab: a light rounded tab with a chevron pointing where the toolbar goes.
 function ReaderInkView:drawFabs(bb)
-    self:paintDogear(bb)
     if self._hl_preview then
         -- (only while the stroke is drawn, or the touch that turned the page
         -- goes on over the new one: one called off leaves none behind)

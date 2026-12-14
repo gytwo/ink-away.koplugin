@@ -103,7 +103,7 @@ reads depends on the service, the model and the handwriting.
 | **Smart highlighter** | A highlighter stroke over text becomes KOReader's own highlight in the pen's colour and shows in your highlights list. Strokes that wobble or run into the margin still snap; over empty space it stays ink. Run it into the page's bottom corner and it goes on over the page turn. The eraser takes highlights away like ink. |
 | **Change a highlight** | Tap one for its colours, with Labels to say what each colour means to you; its start and end move a word at a time. The pen's side button highlights while you read, without opening the annotation mode. |
 | **Handwritten notes on highlights** | Select words and pick Handwritten note, next to Add note: a small window to write in, kept as a page of the book's notes. |
-| **Bookmarks** | Tap the page's top right corner with the toolbar open, or long-press the page number, to add or remove the dog-ear. |
+| **Bookmarks** | Long-press the page number to add or remove the dog-ear. |
 | **Book notes** | A notebook for each book with a page for each chapter, in a window over the page that expands to full screen. |
 | **Toolbar** | On any side of the screen, and it folds away. It can also fit in the book's margin, clear of the text. |
 | **Quick menu** | Ink Away's icon in KOReader's top menu bar: annotate the book, its notes, the Board, Cards, copy part of the page, the library and cloud sync. |

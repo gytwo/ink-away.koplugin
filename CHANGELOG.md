@@ -95,6 +95,13 @@ versions marked *Prerelease* were test builds.
 
 ### Changed
 
+- The annotation mode over a book belongs to the pen: a finger's gestures go on
+  to the reader, so tapping a corner, swiping, a long press, a selection and
+  the reader's other gestures work as they do while reading (and a page the
+  reader turned is drawn again by the view). A tap on a picture, a shape or a
+  text box of the view's own, and its toolbar, are still the view's. The
+  bookmark corner (top right) is gone: the page number's long press still
+  bookmarks.
 - The split screen settings say plainly what each choice does: what is next
   to the book, where the book is (top, left or right), where the toolbar is,
   and the notes' notebook, page orientation and zoom buttons.

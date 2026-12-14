@@ -685,6 +685,19 @@ function InkAway:onReaderReady()
     end
 end
 
+-- The reader's page changed under annotation mode: the view over the book draws the
+-- page the reader turned to, not the one it was opened on. (A page turn the view makes
+-- itself -- its toolbar button, its own gesture -- does this in ReaderInkView:turnPage;
+-- this is the reader's own turn, which the view no longer swallows: see its onIaPan /
+-- onIaSwipe, where a navigating finger's gesture goes back to the reader.)
+function InkAway:onPageUpdate()
+    local view = self.book and self.book._view
+    if not (view and view.pageTurnedByReader) then return end
+    if not view.closeCanvas then return end
+    if view.closing then return end
+    pcall(view.pageTurnedByReader, view)
+end
+
 -- The book's settings are saved: two pages set aside beside it are saved as
 -- they were chosen (see ink/reader/spreadpause.lua).
 function InkAway:onSaveSettings()
