@@ -276,6 +276,44 @@ function Make.addCard(nb, spec, now)
     return page, index
 end
 
+-- Put the words of `sides` ({ front = { text, ... }, back = { text, ... } }, either left out) on
+-- card `page`, in place of what was written there: the words of a side given go -- all of them,
+-- the half's own -- and the rest of the card (the side not given, its ink, its masks) stays as it
+-- is. So does the card itself, and with it everything the deck remembers of it (its answers, its
+-- due date). Returns the card page.
+function Make.updateSides(nb, page, sides)
+    sides = sides or {}
+    local front, back = Deck.faces(nb.w, nb.h)
+    local halves = { { face = front, side = sides.front }, { face = back, side = sides.back } }
+    local kept = {}
+    for _i, op in ipairs(page.ops or {}) do
+        -- (a text box whose corner is in one of the halves is that half's; anything else is not)
+        local y = op.kind == "text" and tonumber(op.y) or nil
+        local written = false
+        if y then
+            for _h, half in ipairs(halves) do
+                if half.side and y >= half.face.y and y < half.face.y + half.face.h then written = true; break end
+            end
+        end
+        if not written then kept[#kept + 1] = op end
+    end
+    for _h, half in ipairs(halves) do
+        if half.side and tostring(half.side.text or "") ~= "" then
+            local o = {}
+            for key, value in pairs(half.side) do o[key] = value end
+            for _i, op in ipairs(Make.textOps(half.side.text, half.face, o)) do kept[#kept + 1] = op end
+        end
+    end
+    page.ops = kept
+    page.modified = os.time()
+    return page
+end
+
+-- Put `text` on the back of card `page` alone (see updateSides).
+function Make.updateBack(nb, page, text, o)
+    return Make.updateSides(nb, page, { back = { text = text, italic = (o or {}).italic, label = (o or {}).label } })
+end
+
 -- A new, empty deck of w x h pages: one card page to write on, with `settings`.
 function Make.newDeck(w, h, size, strength, settings)
     local nb = Notebook.new(w, h, { style = Deck.STYLE, size = size or 40, strength = strength or 45 })

@@ -117,7 +117,8 @@ function InkAwayView:pagesToTrash(path, nb, indexes, quiet)
         local kept = Trash.putPages(self:libraryDir(), path, nb, at)
         if not quiet then pcall(self.afterTrash, self, kept) end
     elseif not quiet then
-        self:showNotice(_("Deleted for good"))
+        self:showNotice(#at == 1 and _("1 page deleted for good")
+            or string.format(_("%d pages deleted for good"), #at))
     end
     if #at >= nb:count() then
         -- (the pages above the lowest go; that lowest one stays, emptied)

@@ -189,7 +189,8 @@ end
 -- A choice from a list: one wide button per item, a page at a time. `o` holds
 -- title, items ({ label, cb, icon }, each closing the sheet before its cb),
 -- and optional note, empty (said when there are none), footer (more buttons
--- under the list, the same shape), close_text and field.
+-- under the list, the same shape), close_text, field and extra (pills beside the
+-- title, as sheetTitle takes them).
 function InkAwayView:chooseFromList(o)
     local field = o.field or "_list"
     self:closeSheet(field)
@@ -206,7 +207,8 @@ function InkAwayView:chooseFromList(o)
         return self:actionButton(it.label, content_w, function() close(); it.cb() end, it.dark, nil, it.icon)
     end
     local build = function()
-        local g = VerticalGroup:new{ align = "left", self:sheetTitle(o.title, content_w, o.close_text or _("Close"), close) }
+        local g = VerticalGroup:new{ align = "left",
+            self:sheetTitle(o.title, content_w, o.close_text or _("Close"), close, nil, o.extra) }
         local function add(w) table.insert(g, w) end
         if o.note then add(vspan(6)); add(self:sheetHint(o.note, content_w, 14)) end
         local pages = math.max(1, math.ceil(#o.items / per))
