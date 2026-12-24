@@ -8669,3 +8669,54 @@ msgstr ""
 #: ink/cards/fromnotes.lua
 msgid "So a run left untouched makes every one of them with the passage as the question, the answer written later."
 msgstr ""
+
+msgid "%d computers watching"
+msgstr "%d computer stanno guardando"
+
+msgid "1 computer watching"
+msgstr "1 computer sta guardando"
+
+msgid "Keeps going while you draw. Stops when Ink Away closes or after %d minutes with nobody watching. Use a Wi-Fi you trust."
+msgstr "Continua mentre disegni. Si ferma quando Ink Away si chiude o dopo %d minuti senza nessuno che guarda. Usa una rete Wi-Fi di cui ti fidi."
+
+msgid "Live on a computer"
+msgstr "Dal vivo su un computer"
+
+msgid "Live on a computer (Wi-Fi)…"
+msgstr "Dal vivo su un computer (Wi-Fi)…"
+
+msgid "Live on a computer stopped"
+msgstr "Diretta sul computer interrotta"
+
+msgid "Live on a computer stopped: Wi-Fi is off"
+msgstr "Diretta sul computer interrotta: il Wi-Fi è spento"
+
+msgid "Live on a computer stopped: nobody watched for %d minutes"
+msgstr "Diretta sul computer interrotta: nessuno ha guardato per %d minuti"
+
+msgid "Live on a computer: on"
+msgstr "Dal vivo su un computer: attivo"
+
+msgid "Off: each stroke shows once the pen lifts, which keeps drawing quickest."
+msgstr "Disattivato: ogni tratto appare quando sollevi la penna, così il disegno resta il più veloce possibile."
+
+msgid "Open this on a computer on the same Wi-Fi to show your page live, in a call or a recording:"
+msgstr "Apri questo su un computer nella stessa rete Wi-Fi per mostrare la tua pagina dal vivo, in una chiamata o in una registrazione:"
+
+msgid "Show strokes as you draw"
+msgstr "Mostra i tratti mentre disegni"
+
+msgid "Stop live"
+msgstr "Ferma la diretta"
+
+msgid "Waiting for a computer…"
+msgstr "In attesa di un computer…"
+
+msgid "A larger drawing for when it needs the room: zoom in to work on it. Nothing is erased when it is made smaller again."
+msgstr "Un disegno più grande quando serve spazio: ingrandisci per lavorarci. Non viene cancellato nulla quando lo rimpicciolisci."
+
+msgid "Ink Away could not read all of this book's annotations. A copy of the file is kept in:"
+msgstr "Ink Away non è riuscito a leggere tutte le annotazioni di questo libro. Una copia del file è conservata in:"
+
+msgid "Ink Away could not save this book's annotations. The copy saved before is unchanged."
+msgstr "Ink Away non è riuscito a salvare le annotazioni di questo libro. La copia salvata in precedenza è invariata."

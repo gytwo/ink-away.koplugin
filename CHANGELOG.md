@@ -10,6 +10,18 @@ versions marked *Prerelease* were test builds.
 
 ### Added
 
+- Live on a computer (#123): show the page you are drawing on a computer on
+  the same Wi-Fi, for a video call, a class or a recording. Open it from File
+  or Export and scan the code or type the address into the computer's
+  browser. Each stroke shows once the pen lifts, so drawing stays as quick as
+  ever; turn on "Show strokes as you draw" to see a stroke grow as you draw it.
+  The computer follows page turns, larger pages and the screen turning between
+  portrait and landscape. Its page can download the page as a PNG, record the
+  drawing as a video (with pause) and save a timelapse of the whole session.
+  A dot on the File button shows while it is on. It stops when Ink Away
+  closes, when the reader sleeps, when Wi-Fi goes off, or after 15 minutes
+  with nobody watching. Notebooks and drawings only for now. Asked for by
+  THEbROCKoli.
 - Another document beside the book in split screen, like a second reader: any
   file KOReader opens (EPUB, PDF, DjVu, CBZ, FB2, TXT, HTML and more), or
   another place in the book you are reading. Choose Document or Both under
@@ -119,7 +131,9 @@ versions marked *Prerelease* were test builds.
   whole notebook in Settings > Page, or for one page with Size in the page
   menu, as paper is. A larger page is shown whole and zoomed into; thumbnails
   and exported pages take each page's own size. Not for a notebook on an
-  imported PDF nor a deck of cards.
+  imported PDF nor a deck of cards. Drawings can be larger too, in the same
+  rows of Settings > Page, layers and all. A page is at most six screens
+  (3 × 2 or 2 × 3), so 3 × 3 is not offered once the other side is 3.
 
 - Dashed, dotted and dash-dot outlines for shapes: lines, arrows, curves and
   the outlines of closed shapes. Pick one in the Shapes sheet from samples
@@ -132,6 +146,19 @@ versions marked *Prerelease* were test builds.
 
 ### Fixed
 
+- A book with a great deal of ink and room made in its text could be saved as a
+  file that would not load, and then opened with no annotations (#129). Books
+  this happened to get their annotations back when opened: the files set aside
+  as `inkaway.lua.unreadable` are repaired and read, and kept as
+  `inkaway.lua.recovered`.
+- Annotations that cannot be read are no longer dropped quietly: a message says
+  where the copy of the file is, and the book's pictures are kept.
+- A stroke is no longer doubled when two copies of a book's annotations are
+  combined (cloud sync, a moved book).
+- With "Underline the words while highlighting" off, a highlight made with
+  the pen's button showed only in pieces until the page was drawn again (#109).
+- KOReader could close when a text box being moved or resized was closed by
+  another touch before the finger lifted.
 - The eraser on a Kindle Scribe fell far behind the pen in notebooks and
   flashcards, and often took several passes to erase: over the ruling each
   point asked for a grey screen update, and the panel waited on every one.
