@@ -251,6 +251,14 @@ end
 -- The eraser's outline (view/erasecursor.lua) comes off before each point is
 -- erased and back on after it, where the eraser now is.
 function InkAwayView:addScreenPoint(sx, sy, fresh, lift)
+    -- The Cards review's writing pad: the pen there writes the pad (its own ink),
+    -- not this canvas (see ink/cards/ui/review.lua).
+    if self:onPad(sx, sy) and self._pad_target then
+        if fresh then self._pad_target:padStart({ x = sx, y = sy })
+        elseif lift then self._pad_target:padEnd()
+        else self._pad_target:padTo({ x = sx, y = sy }) end
+        return
+    end
     local erasing = self.tool == "erase"
     local was = erasing and self:eraserCursorHide() or nil
     local cx, cy
@@ -315,6 +323,16 @@ function InkAwayView:pureBlackPen()
 end
 
 function InkAwayView:beginStroke(sx, sy)
+    -- The Cards review's writing pad (see ink/cards/ui/review.lua): the pen there writes
+    -- the pad, not this canvas -- the stroke is the review's, not an op of the drawing.
+    if self:onPad(sx, sy) and self._pad_target then
+        self._pad_stroke = true
+        self.capturing = true
+        self.pending_lift = nil
+        self._pad_target:padStart({ x = sx, y = sy })
+        return
+    end
+    self._pad_stroke = false
     self:settlePan()   -- ink goes onto the page where it is, not where a pan left it on screen
     self:elipsaStroke(true)
     -- the pen's stroke on a Boox whose firmware inks it already: no live refresh
@@ -634,6 +652,17 @@ end
 -- away by flushPending before anything that needs the ops up to date.
 function InkAwayView:finalizeStroke()
     if not self.capturing then return end
+    -- A stroke on the Cards review's pad: its end, not an op for this canvas.
+    if self._pad_stroke then
+        self._pad_stroke = false
+        self.capturing = false
+        self.pending_lift = nil
+        UIManager:unschedule(self._finalize)
+        UIManager:unschedule(self._straighten_cb)
+        self._straight_at = nil
+        if self._pad_target then self._pad_target:padEnd() end
+        return
+    end
     UIManager:unschedule(self._finalize)
     UIManager:unschedule(self._straighten_cb)
     self._straight_at = nil

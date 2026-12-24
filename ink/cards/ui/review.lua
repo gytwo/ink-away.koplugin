@@ -15,6 +15,7 @@ streak.
 ]]
 
 local Blitbuffer = require("ffi/blitbuffer")
+local Device = require("device")
 local Geom = require("ui/geometry")
 local UIManager = require("ui/uimanager")
 local _ = require("ink/l10n")
@@ -23,6 +24,7 @@ local Base = require("ink/cards/ui/base")
 local FSRS = require("ink/cards/fsrs")
 local Log = require("ink/cards/log")
 local Look = require("ink/cards/look")
+local Raster = require("ink/raster")
 local Deck = require("ink/cards/deck")
 local Theme = require("ink/ui/theme")
 
@@ -382,9 +384,23 @@ end
 -- Write first: a pad on the face-down half
 ------------------------------------------------------------------------------
 
+-- The pen in hand (Ink Away's pen case): its width in canvas px. A pen the pad
+-- cannot use leaves the pad drawing as it did before: a small one.
+local function penWidth()
+    local ok, Penset = pcall(require, "ink/penset")
+    if not ok or type(Penset) ~= "table" or type(Penset.load) ~= "function" then return nil end
+    local G = rawget(_G, "G_reader_settings")
+    local get = function(key) return G and G.readSetting and G:readSetting(key) or nil end
+    local dpi = (Device.screen.getDPI and Device.screen:getDPI()) or 300
+    local ok_load, case = pcall(Penset.load, get, { pxmm = dpi / 25.4 })
+    local p = ok_load and case and case.cur or nil
+    if type(p) ~= "table" then return nil end
+    return tonumber(p.width) or nil
+end
+
 function Review:togglePad()
     if self.wpad then self:dropPad() else
-        self.wpad = { strokes = 0 }
+        self.wpad = { strokes = 0, pen_w = penWidth() }
     end
     self:refresh("ui")
 end
@@ -393,6 +409,7 @@ function Review:dropPad()
     if self.wpad and self.wpad.bb then self.wpad.bb:free() end
     if self.wpad and self.wpad._mask then self.wpad._mask:free() end
     self.wpad, self.pad_used, self._shot = nil, false, nil
+    if self.host then self.host._pad_rect, self.host._pad_target = nil, nil end
     if self._shot_bb then self._shot_bb:free(); self._shot_bb = nil end
 end
 
@@ -421,6 +438,16 @@ function Review:drawPad(bb, box)
             Look.SOFT, { align = "center", max_w = box.w - S(40) })
     end
     local cw = Look.pillWidth(_("Clear"), 13, S(64))
+    -- The eraser: a toggle beside Clear; its stroke takes the ink back to white.
+    do
+        local ew = Look.pillWidth(_("Erase"), 13, S(64))
+        local ex = box.x + box.w - cw - ew - S(16)
+        local etext = p.erasing and _("Pen") or _("Erase")
+        self:hit(Look.pill(bb, ex, box.y + S(10), ew, S(30), etext, p.erasing and "accent" or "grey", nil, 13), function()
+            p.erasing = not p.erasing
+            self:refresh("ui")
+        end)
+    end
     self:hit(Look.pill(bb, box.x + box.w - cw - S(10), box.y + S(10), cw, S(30), _("Clear"), "grey", nil, 13), function()
         p.bb:fill(Blitbuffer.COLOR_WHITE)
         if p._mask then p._mask:fill(Blitbuffer.COLOR_BLACK) end
@@ -428,6 +455,12 @@ function Review:drawPad(bb, box)
         self:refresh("ui")
     end)
     self.pad_rect = { x = box.x, y = box.y, w = box.w, h = box.h }
+    -- The view draws the pen onto this pad (not the UI): tell it where the pad is,
+    -- and that the pen's stroke goes here (see InkAwayView:onPad / addScreenPoint).
+    if self.host then
+        self.host._pad_rect = self.pad_rect
+        self.host._pad_target = self
+    end
 end
 
 -- Shown: what was written and the answer, side by side.
@@ -480,39 +513,82 @@ local function inPad(self, pos)
         and pos.y >= r.y and pos.y < r.y + r.h
 end
 
--- A dot of the pen at (x, y) in the pad.
-local function stamp(self, px, py)
+-- The width the pen or the eraser draws with: the pen in hand's own, or the view's
+-- eraser's (the annotation mode's eraser, see InkAwayView:liveWidth).
+local function strokeWidth(self, p)
+    local host = self.host
+    if host and host.tool == "erase" then
+        return host.eraser_width or 40
+    end
+    if p.erasing then return host and host.eraser_width or 40 end
+    return p.pen_w or max(2, S(2)) * 2
+end
+
+-- Draw the stroke through the pad's points with Ink Away's own pen raster (ink/raster.lua:
+-- the same one the annotation mode's pens use), at the pen (or the eraser) in hand's
+-- width. `pts` are in screen coordinates; the pad's own buffer starts at (p.x, p.y)
+-- and is p.w x p.h.
+local function stroke(self, pts)
     local p = self.wpad
-    local r = max(2, S(2))
-    local x, y = floor(px - p.x), floor(py - p.y)
-    for dy = -r, r do
-        local half = floor(math.sqrt(r * r - dy * dy) + 0.5)
-        local yy = y + dy
-        if yy >= 0 and yy < p.h then
-            local x0, x1 = max(0, x - half), min(p.w - 1, x + half)
-            if x1 >= x0 then
-                p.bb:paintRect(x0, yy, x1 - x0 + 1, 1, Blitbuffer.COLOR_BLACK)
-                -- (the mask follows the ink as it goes, so it is never made again)
-                p._mask:paintRect(x0, yy, x1 - x0 + 1, 1, Blitbuffer.COLOR_WHITE)
-            end
+    local r = strokeWidth(self, p) / 2
+    -- The eraser takes the ink back to the paper (white): the pad's own Erase button, or
+    -- the pen's eraser end (which the view holds as its erase tool while it is down).
+    local ink = not p.erasing and not (self.host and self.host.tool == "erase")
+    local function put(x, y, len)
+        -- (to the pad's own pixels, clipped to it)
+        x, y = x - p.x, y - p.y
+        if y < 0 or y >= p.h then return end
+        if x < 0 then len = len + x; x = 0 end
+        if x + len > p.w then len = p.w - x end
+        if len > 0 then
+            p.bb:paintRect(x, y, len, 1, ink and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_WHITE)
+            -- (the mask follows the ink as it goes, so it is never made again)
+            p._mask:paintRect(x, y, len, 1, ink and Blitbuffer.COLOR_WHITE or Blitbuffer.COLOR_BLACK)
+        end
+    end
+    Raster.path(pts, r, put)
+end
+
+-- A line of the pen from the last point to (x, y), drawn on the screen at once.
+-- One stroke of the pen on the pad, fed by the view's own pen pipeline (the one the
+-- annotation mode draws with: palm rejection, no threshold, the stabilizer):
+-- padStart opens it (a dot), padTo adds a point, padEnd lifts.
+function Review:padStart(pos)
+    local p = self.wpad
+    if not p then return end
+    p.last = nil
+    p.strokes = p.strokes + 1
+    self:padTo(pos)
+    -- the first stroke: the whole pad once, without the hint under the ink
+    if p.strokes == 1 then
+        self._pad_full = true
+        local r = self.pad_rect
+        if r then
+            local g = Geom:new{ x = r.x, y = r.y, w = r.w, h = r.h }
+            UIManager:setDirty(self, function() return "ui", g end)
         end
     end
 end
 
--- A line of the pen from the last point to (x, y), drawn on the screen at once.
+function Review:padEnd()
+    if self.wpad then self.wpad.last = nil end
+end
+
 function Review:padTo(pos)
     local p = self.wpad
-    self:padMask()   -- (made once; stamp keeps it up to date)
+    self:padMask()   -- (made once; stroke's put keeps it up to date)
     local last = p.last
     p.last = { x = pos.x, y = pos.y }
     if not last then
-        stamp(self, pos.x, pos.y)
-        last = pos
+        -- the first sample of a stroke: a dot of the pen
+        last = p.last
+        stroke(self, { pos.x, pos.y })
+    else
+        stroke(self, { last.x, last.y, pos.x, pos.y })
     end
     local dx, dy = pos.x - last.x, pos.y - last.y
-    local n = max(1, floor(max(abs(dx), abs(dy)) / max(1, S(1))))
-    for i = 1, n do stamp(self, last.x + dx * i / n, last.y + dy * i / n) end
-    local r = S(4)
+    -- (the area the stroke can have touched: the pen's or the eraser's radius on each side)
+    local r = max(S(4), floor(strokeWidth(self, p) / 2 + 0.5))
     local x0, y0 = min(last.x, pos.x) - r, min(last.y, pos.y) - r
     local rect = Geom:new{ x = floor(x0), y = floor(y0), w = floor(abs(dx) + 2 * r + 1), h = floor(abs(dy) + 2 * r + 1) }
     -- only this part of the pad is painted again (see paintTo)
@@ -524,12 +600,40 @@ function Review:padTo(pos)
     else
         self._pad_dirty = { x = rect.x, y = rect.y, w = rect.w, h = rect.h }
     end
-    UIManager:setDirty(self, function() return "fast", rect end)
+    if p.erasing or (self.host and self.host.tool == "erase") then
+        -- The eraser puts white back where the page picture (the quick path's _shot_bb)
+        -- has ink: the pad is drawn whole again, so what was erased is gone at once.
+        self._pad_full = true
+        local r = self.pad_rect
+        if r then
+            local g = Geom:new{ x = r.x, y = r.y, w = r.w, h = r.h }
+            UIManager:setDirty(self, function() return "ui", g end)
+        end
+    else
+        UIManager:setDirty(self, function() return "fast", rect end)
+    end
+end
+
+-- The pen on the pad goes through the view's own pen pipeline (InkAwayView:onStylusSlot
+-- -> penDown/penMove -> the stroke handlers, see padStart/padTo/padEnd, and penOnUI
+-- lets a pen on the pad through). A finger never writes the pad while palm rejection
+-- is on; without it (no pen) the digits are a finger's and are drawn here, the way
+-- they were before.
+-- A stroke of the finger here starts at the touch and is continued by pans of that
+-- same touch (drawing), so no pan of a touch that was not taken is joined to it.
+local function fingerDraws(self)
+    local host = self.host
+    if not (host and type(host.fingerOnPage) == "function") then return true end
+    local ok, mode = pcall(host.fingerOnPage, host)
+    if ok and mode then return false end      -- palm rejection on: a finger never draws
+    if host._pen_ui then return false end     -- the pen on the pad is the pen's stroke
+    return true
 end
 
 function Review:onCdTouch(_, ges)
-    if inPad(self, ges.pos) then
+    if inPad(self, ges.pos) and self.wpad and fingerDraws(self) then
         self.wpad.last = nil
+        self.wpad.drawing = true
         self.wpad.strokes = self.wpad.strokes + 1
         self:padTo(ges.pos)
         -- the first stroke: the whole pad once, without the hint under the ink
@@ -544,12 +648,15 @@ function Review:onCdTouch(_, ges)
 end
 
 function Review:onCdPan(_, ges)
-    if self.wpad and self.wpad.last and inPad(self, ges.pos) then self:padTo(ges.pos); return true end
+    if self.wpad and self.wpad.drawing and self.wpad.last and inPad(self, ges.pos)
+            and fingerDraws(self) then
+        self:padTo(ges.pos); return true
+    end
 end
 Review.onCdHoldPan = Review.onCdPan
 
 function Review:onCdPanRel()
-    if self.wpad then self.wpad.last = nil end
+    if self.wpad then self.wpad.last = nil; self.wpad.drawing = false end
     return true
 end
 Review.onCdHoldRel = Review.onCdPanRel

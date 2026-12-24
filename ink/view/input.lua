@@ -823,8 +823,18 @@ function InkAwayView:touchTarget()
     end
 end
 
+-- Is (x, y) on a screen's own writing pad (the Cards review's "Write first"), which
+-- draws the pen itself (see ink/cards/ui/review.lua)? The pad's rect is the pen's
+-- paper: a pen there is not working the UI.
+function InkAwayView:onPad(x, y)
+    local pad = self._pad_rect
+    if not pad or not x or not y then return false end
+    return x >= pad.x and x < pad.x + pad.w and y >= pad.y and y < pad.y + pad.h
+end
+
 -- Does a pen contact landing at screen (x, y) go to the UI rather than the canvas?
 function InkAwayView:penOnUI(x, y)
+    if self:onPad(x, y) then return false end   -- the pad is the pen's own paper
     local top = self:touchTarget()
     if top and top ~= self then return true end
     return not self:inArea(x, y) or self:fabHit(x, y) ~= nil
