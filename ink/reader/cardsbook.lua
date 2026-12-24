@@ -94,7 +94,7 @@ function CardsBook.choose(h, o)
         --  comes back when there is nothing in it)
         back = function() CardsBook.choose(h, o) end,
         part = function(side)
-            local text = { text = o.text, italic = true, label = o.label }
+            local text = { text = o.text, label = o.label }
             return side == "front" and { front_text = text } or { back_text = text }
         end })
     -- (the menu's own ways first, the cards to fill after the one waiting)
@@ -102,12 +102,12 @@ function CardsBook.choose(h, o)
     items = {}
     if fills[2] then items[1] = fills[1] end
     items[#items + 1] = { label = _("Passage as the question"), cb = function()
-        addToDeck(h, o, { front_text = { text = o.text, italic = true, label = o.label }, src = o.src },
+        addToDeck(h, o, { front_text = { text = o.text, label = o.label }, src = o.src },
             _("Its answer side is empty. Write the answer on the bottom half of the card, or select the answer and choose Flashcard."),
             "back")
     end }
     items[#items + 1] = { label = _("Passage as the answer"), cb = function()
-        addToDeck(h, o, { back_text = { text = o.text, italic = true, label = o.label }, src = o.src },
+        addToDeck(h, o, { back_text = { text = o.text, label = o.label }, src = o.src },
             _("It needs a question: write it on the top half of the card, or select the question and choose Flashcard. Until then it is not asked."),
             "front")
     end }

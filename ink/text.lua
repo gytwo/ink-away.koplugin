@@ -72,7 +72,7 @@ Text.chars, Text.ulen, Text.usub = chars, ulen, usub
 -- Style helpers
 ------------------------------------------------------------------------------
 
-local STYLE_KEYS = { "b", "i", "u", "s", "hl", "sz", "c" }
+local STYLE_KEYS = { "b", "i", "u", "s", "hl", "sz", "c", "hide" }
 
 -- A colour {r, g, b} packed into one number (as style.c and style.hl keep it),
 -- and back.
@@ -880,7 +880,14 @@ function Text.render(_op, layout, bb, ox, oy, ctx, rctx)
         if sg.ticked then   -- a ticked item reads as done: greyed, in no colour
             st = setmetatable({ c = false }, { __index = sg.style })
         end
-        local color, chroma = run(sg.t, st, ox + sg.x, oy + baseline, sg.w)
+        -- A hidden span (the words hidden in a passage, on the question side): the
+        -- space stays, the letters are not drawn (see Make.passageParas)
+        local color, chroma
+        if not sg.style.hide then
+            color, chroma = run(sg.t, st, ox + sg.x, oy + baseline, sg.w)
+        else
+            color, chroma = inkOf(st)
+        end
         if sg.ticked then color, chroma = done_ink, false end
         if sg.style.u then
             local uy = math.floor(oy + baseline + math.max(1, asc * 0.12))

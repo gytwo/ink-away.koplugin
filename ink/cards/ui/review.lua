@@ -143,11 +143,15 @@ function Review:draw(bb, x, y, keeps)
     local foot = { left = src_label and ("\u{2197} " .. src_label) or nil }
     local face_w = cw - S(24)
     local out
-    if cover then
+    if cover or it.hid then
         -- The picture holds the card's face the whole time: the pen writes over the
         -- whole screen (see penArea), so no half is set aside for it to be written on.
+        -- A cloze card is the same: its question side is the page with the words
+        -- hidden (the front half), its answer side the page with them shown (the back
+        -- half), shown whole when the answer is asked for.
         local face_h = ch - band - S(26) - S(24)
-        local front, _b, scale = self.host:cardsFaces(it.doc, it.page, face_w, face_h)
+        local front, back, scale = self.host:cardsFaces(it.doc, it.page, face_w, face_h)
+        if it.hid and self.state == "back" then front = back end
         local o = { c = c, title = it.name, tag = tag, front = front, keeps = keeps, bg = Look.WHITE, foot = foot }
         out = Look.card(bb, cx, cy, cw, ch, o)
         if out.front and scale then self:drawMasks(bb, out.front, scale, keeps) end

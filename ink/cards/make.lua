@@ -98,8 +98,10 @@ function Make.passageParas(text, side, italic)
                 plain(para:sub(pos, a - 1))
                 if inner:match("%S") then
                     if side == "front" then
-                        local n = max(3, min(16, math.ceil(#inner * 0.6)))
-                        spans[#spans + 1] = { t = "\u{00A0}" .. string.rep("\u{2007}", n) .. "\u{00A0}", hl = true }
+                        -- the words themselves, hidden: the space they take is the one
+                        -- they take on the answer side, so nothing moves when they are
+                        -- shown (see Text.render's `hide`), on a blank block
+                        spans[#spans + 1] = { t = inner, hide = true, hl = true }
                     else
                         spans[#spans + 1] = { t = inner, b = true, u = true, i = italic or nil }
                     end

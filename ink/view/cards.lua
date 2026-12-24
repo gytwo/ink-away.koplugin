@@ -332,6 +332,7 @@ function InkAwayView:cardsItem(e)
     end
     return { doc = doc, page = page, index = index, key = e.k, state = Deck.stateOf(page, e.k),
         masks = masks, group = group, mode = card.mode, rev = e.k == "r", src = card.src,
+        hid = card.hid,     -- cloze: the words are hidden on the question side (see review)
         name = Storage.stem(e.deck), colour = self:cardsColour(doc.nb.deck), deck = doc.nb.deck }
 end
 

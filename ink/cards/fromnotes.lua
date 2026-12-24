@@ -151,25 +151,25 @@ function FromNotes.spec(e)
     if e.hide then
         local marked = e.hidden_text or FromNotes.markHidden(passage, e.phrases)
         if not Make.hasHidden(marked) then return nil end
-        return { front_text = { text = marked, hide = "front", label = label, italic = true },
-            back_text = { text = marked, hide = "back", label = label, italic = true }, src = src }
+        return { front_text = { text = marked, hide = "front", label = label },
+            back_text = { text = marked, hide = "back", label = label }, src = src }
     end
     local question = tostring(e.question or "")
     if question ~= "" then
         return { front_text = { text = question, label = label },
-            back_text = { text = FromNotes.answerPassage(passage, e.note), label = label, italic = true }, src = src }
+            back_text = { text = FromNotes.answerPassage(passage, e.note), label = label }, src = src }
     end
     local note = tostring(e.note or "")
     if note ~= "" then
-        return { front_text = { text = passage, label = label, italic = true },
+        return { front_text = { text = passage, label = label },
             back_text = { text = note, label = label }, src = src }
     end
     -- the passage on its own: as the question, the answer left to be written (the
     -- default), or on the back, the question left to be written
     if e.side == "back" then
-        return { back_text = { text = passage, label = label, italic = true }, src = src }
+        return { back_text = { text = passage, label = label }, src = src }
     end
-    return { front_text = { text = passage, label = label, italic = true }, src = src }
+    return { front_text = { text = passage, label = label }, src = src }
 end
 
 -- A deck's file, read: { nb = notebook, path = path, data = what was read }, or
