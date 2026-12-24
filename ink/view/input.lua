@@ -823,12 +823,19 @@ function InkAwayView:touchTarget()
     end
 end
 
--- Is (x, y) on a screen's own writing pad (the Cards review's "Write first"), which
--- draws the pen itself (see ink/cards/ui/review.lua)? The pad's rect is the pen's
--- paper: a pen there is not working the UI.
+-- Is (x, y) on a screen that draws the pen itself -- the Cards review with its
+-- writing pad open (see ink/cards/ui/review.lua)? Its paper is the screen, the
+-- controls on it the UI: a pen there is not working the UI. (The screen decides,
+-- through penArea: the pad and the card around it are paper, its buttons are UI.)
 function InkAwayView:onPad(x, y)
+    local target = self._pad_target
+    if not target or not x or not y then return false end
+    if type(target.penArea) == "function" then
+        local ok, yes = pcall(target.penArea, target, x, y)
+        if ok then return yes end
+    end
     local pad = self._pad_rect
-    if not pad or not x or not y then return false end
+    if not pad then return false end
     return x >= pad.x and x < pad.x + pad.w and y >= pad.y and y < pad.y + pad.h
 end
 

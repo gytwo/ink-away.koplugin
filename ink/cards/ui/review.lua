@@ -411,28 +411,34 @@ function Review:dropPad()
     self.wpad, self.pad_used, self._shot = nil, false, nil
     if self.host then self.host._pad_rect, self.host._pad_target = nil, nil end
     if self._shot_bb then self._shot_bb:free(); self._shot_bb = nil end
+    if self._pad_base_bb then self._pad_base_bb:free(); self._pad_base_bb = nil end
 end
 
 -- The pad's area: faint lines to write on, and a Clear pill.
 function Review:drawPad(bb, box)
     local p = self.wpad
-    if not (p.bb and p.w == box.w and p.h == box.h) then
+    -- The ink is kept for the whole screen: the pen writes anywhere on the card, not
+    -- only inside the box (see penArea).
+    if not (p.bb and p.w == self.sw and p.h == self.sh) then
         if p.bb then p.bb:free() end
         if p._mask then p._mask:free(); p._mask = nil end
-        p.bb = Blitbuffer.new(box.w, box.h, Blitbuffer.TYPE_BB8)
+        p.bb = Blitbuffer.new(self.sw, self.sh, Blitbuffer.TYPE_BB8)
         p.bb:fill(Blitbuffer.COLOR_WHITE)
-        p.w, p.h = box.w, box.h
+        p.w, p.h = self.sw, self.sh
         p.strokes = 0
     end
-    p.x, p.y = box.x, box.y
+    p.x, p.y = 0, 0
     Look.rounded(bb, box.x, box.y, box.w, box.h, S(12), Look.TILE)
     Look.rounded(bb, box.x + S(2), box.y + S(2), box.w - S(4), box.h - S(4), S(10), Look.WHITE)
     local line = S(44)
     for ly = box.y + line, box.y + box.h - S(10), line do
         bb:paintRect(box.x + S(16), ly, box.w - S(32), 1, Look.LINE)
     end
-    -- what was written, over the lines
-    if p.strokes > 0 then bb:colorblitFrom(self:padMask(), box.x, box.y, 0, 0, box.w, box.h, Blitbuffer.COLOR_BLACK) end
+    -- what was written, over the lines: the whole screen (the pen writes anywhere on the
+    -- card, see penArea), not only the box
+    if p.strokes > 0 then
+        bb:colorblitFrom(self:padMask(), 0, 0, 0, 0, self.sw, self.sh, Blitbuffer.COLOR_BLACK)
+    end
     if p.strokes == 0 then
         Look.text(bb, _("Write your answer here, then show the answer."), box.x + box.w / 2, box.y + S(26), 13,
             Look.SOFT, { align = "center", max_w = box.w - S(40) })
@@ -464,6 +470,24 @@ function Review:drawPad(bb, box)
 end
 
 -- Shown: what was written and the answer, side by side.
+-- The pad's answer side (`self.pad_rect`, the question card's answer box) cut out of the
+-- screen-sized pad ink: what "Yours" shows (the pen wrote anywhere on the card, but the
+-- answer side is what is compared).
+local function padAnswerBox(self)
+    local p = self.wpad
+    local pr = self.pad_rect
+    if not (p and p.bb and pr) then return nil end
+    local x0 = math.max(0, pr.x - p.x)
+    local y0 = math.max(0, pr.y - p.y)
+    local w = math.min(p.w - x0, pr.w)
+    local h = math.min(p.h - y0, pr.h)
+    if w <= 0 or h <= 0 then return nil end
+    local out = Blitbuffer.new(w, h, p.bb:getType())
+    out:fill(Blitbuffer.COLOR_WHITE)
+    out:blitFrom(p.bb, 0, 0, x0, y0, w, h)
+    return out
+end
+
 function Review:drawCompare(bb, box, back, keeps)
     local p = self.wpad
     if not back then
@@ -471,13 +495,15 @@ function Review:drawCompare(bb, box, back, keeps)
         Look.text(bb, _("Yours"), box.x + S(8), box.y + S(12), 12, Look.MUTED, { bold = true })
         local top = box.y + S(24)
         local bh = box.h - S(26)
-        if p and p.bb then
+        local answer = padAnswerBox(self)
+        if answer then
             local RenderImage = require("ui/renderimage")
-            local s = min(box.w / p.w, bh / p.h)
-            local w2, h2 = max(1, floor(p.w * s)), max(1, floor(p.h * s))
-            local small = RenderImage:scaleBlitBuffer(p.bb, w2, h2, false)
+            local s = min(box.w / answer:getWidth(), bh / answer:getHeight())
+            local w2, h2 = max(1, floor(answer:getWidth() * s)), max(1, floor(answer:getHeight() * s))
+            local small = RenderImage:scaleBlitBuffer(answer, w2, h2, false)
             bb:blitFrom(small, box.x + floor((box.w - w2) / 2), top + floor((bh - h2) / 2), 0, 0, w2, h2)
-            if small ~= p.bb then small:free() end
+            if small ~= answer then small:free() end
+            answer:free()
         end
         return
     end
@@ -487,13 +513,15 @@ function Review:drawCompare(bb, box, back, keeps)
     local top = box.y + S(24)
     local bh = box.h - S(26)
     bb:paintRect(box.x + half + S(6), top, 1, bh, Look.LINE)
-    if p and p.bb then
+    local answer = padAnswerBox(self)
+    if answer then
         local RenderImage = require("ui/renderimage")
-        local s = min(half / p.w, bh / p.h)
-        local w2, h2 = max(1, floor(p.w * s)), max(1, floor(p.h * s))
-        local small = RenderImage:scaleBlitBuffer(p.bb, w2, h2, false)
+        local s = min(half / answer:getWidth(), bh / answer:getHeight())
+        local w2, h2 = max(1, floor(answer:getWidth() * s)), max(1, floor(answer:getHeight() * s))
+        local small = RenderImage:scaleBlitBuffer(answer, w2, h2, false)
         bb:blitFrom(small, box.x + floor((half - w2) / 2), top + floor((bh - h2) / 2), 0, 0, w2, h2)
-        if small ~= p.bb then small:free() end
+        if small ~= answer then small:free() end
+        answer:free()
     end
     if back then
         local RenderImage = require("ui/renderimage")
@@ -507,10 +535,23 @@ function Review:drawCompare(bb, box, back, keeps)
     end
 end
 
+-- Is (x, y) paper to write on: the whole screen of the question side while the pad is
+-- open, but not the controls on it (self.hits: Write first, Show answer, Clear, Erase,
+-- the foot link, the grade buttons). Used by InkAwayView:onPad: a pen there is the
+-- pad's, a pen on a control is the UI's. The answer side (state "back") is not paper:
+-- it draws the pad's ink as the answer beside the card's (drawCompare).
+function Review:penArea(x, y)
+    if not (self.wpad and self.state == "front" and x and y) then return false end
+    if x < 0 or y < 0 or x >= self.sw or y >= self.sh then return false end
+    for _i, h in ipairs(self.hits or {}) do
+        local r = h.r
+        if r and x >= r.x and x < r.x + r.w and y >= r.y and y < r.y + r.h then return false end
+    end
+    return true
+end
+
 local function inPad(self, pos)
-    local r = self.pad_rect
-    return self.wpad and self.state == "front" and r and pos and pos.x >= r.x and pos.x < r.x + r.w
-        and pos.y >= r.y and pos.y < r.y + r.h
+    return pos and self:penArea(pos.x, pos.y)
 end
 
 -- The width the pen or the eraser draws with: the pen in hand's own, or the view's
@@ -559,14 +600,10 @@ function Review:padStart(pos)
     p.last = nil
     p.strokes = p.strokes + 1
     self:padTo(pos)
-    -- the first stroke: the whole pad once, without the hint under the ink
+    -- the first stroke: the whole screen once, without the hint under the ink
     if p.strokes == 1 then
         self._pad_full = true
-        local r = self.pad_rect
-        if r then
-            local g = Geom:new{ x = r.x, y = r.y, w = r.w, h = r.h }
-            UIManager:setDirty(self, function() return "ui", g end)
-        end
+        UIManager:setDirty(self, function() return "ui" end)
     end
 end
 
@@ -592,26 +629,17 @@ function Review:padTo(pos)
     local x0, y0 = min(last.x, pos.x) - r, min(last.y, pos.y) - r
     local rect = Geom:new{ x = floor(x0), y = floor(y0), w = floor(abs(dx) + 2 * r + 1), h = floor(abs(dy) + 2 * r + 1) }
     -- only this part of the pad is painted again (see paintTo)
+    local erased = p.erasing or (self.host and self.host.tool == "erase")
     local d = self._pad_dirty
     if d then
         local x1, y1 = max(d.x + d.w, rect.x + rect.w), max(d.y + d.h, rect.y + rect.h)
         d.x, d.y = min(d.x, rect.x), min(d.y, rect.y)
         d.w, d.h = x1 - d.x, y1 - d.y
+        if erased then d.erased = true end
     else
-        self._pad_dirty = { x = rect.x, y = rect.y, w = rect.w, h = rect.h }
+        self._pad_dirty = { x = rect.x, y = rect.y, w = rect.w, h = rect.h, erased = erased }
     end
-    if p.erasing or (self.host and self.host.tool == "erase") then
-        -- The eraser puts white back where the page picture (the quick path's _shot_bb)
-        -- has ink: the pad is drawn whole again, so what was erased is gone at once.
-        self._pad_full = true
-        local r = self.pad_rect
-        if r then
-            local g = Geom:new{ x = r.x, y = r.y, w = r.w, h = r.h }
-            UIManager:setDirty(self, function() return "ui", g end)
-        end
-    else
-        UIManager:setDirty(self, function() return "fast", rect end)
-    end
+    UIManager:setDirty(self, function() return "fast", rect end)
 end
 
 -- The pen on the pad goes through the view's own pen pipeline (InkAwayView:onStylusSlot
@@ -666,15 +694,26 @@ function Review:paintTo(bb, x, y)
     local d = self._pad_dirty
     if d and self._shot_bb and self.wpad and self.wpad.bb and not self._pad_full then
         -- a few pen samples: only the part they touched, the screen kept from the
-        -- last whole paint under it and the pad's ink over it
+        -- last whole paint under it and the pad's ink over it. An erased part is the
+        -- pad's paper (its ink white), which the picture under cannot give (it has the
+        -- old ink): there the pad's own buffer goes down, and the ink over it.
         self._pad_dirty = nil
         local p = self.wpad
         local x0, y0 = max(d.x, p.x), max(d.y, p.y)
         local x1, y1 = min(d.x + d.w, p.x + p.w), min(d.y + d.h, p.y + p.h)
         if x1 > x0 and y1 > y0 then
-            bb:blitFrom(self._shot_bb, x + x0, y + y0, x0, y0, x1 - x0, y1 - y0)
-            bb:colorblitFrom(self:padMask(), x + x0, y + y0, x0 - p.x, y0 - p.y, x1 - x0, y1 - y0,
-                Theme.invert() and Blitbuffer.COLOR_WHITE or Blitbuffer.COLOR_BLACK)
+            if d.erased then
+                -- what was under the ink (the card, its lines, the rest of the writing):
+                -- the pad's picture with no ink, or the last whole paint when there is none
+                local base = self._pad_base_bb or self._shot_bb
+                bb:blitFrom(base, x + x0, y + y0, x0, y0, x1 - x0, y1 - y0)
+                bb:colorblitFrom(self:padMask(), x + x0, y + y0, x0 - p.x, y0 - p.y, x1 - x0, y1 - y0,
+                    Theme.invert() and Blitbuffer.COLOR_WHITE or Blitbuffer.COLOR_BLACK)
+            else
+                bb:blitFrom(self._shot_bb, x + x0, y + y0, x0, y0, x1 - x0, y1 - y0)
+                bb:colorblitFrom(self:padMask(), x + x0, y + y0, x0 - p.x, y0 - p.y, x1 - x0, y1 - y0,
+                    Theme.invert() and Blitbuffer.COLOR_WHITE or Blitbuffer.COLOR_BLACK)
+            end
         end
         return
     end
@@ -687,8 +726,17 @@ function Review:paintTo(bb, x, y)
         end
         self._shot_bb = self._shot_bb or Blitbuffer.new(self.sw, self.sh, bb:getType())
         self._shot_bb:blitFrom(bb, 0, 0, x, y, self.sw, self.sh)
-    elseif self._shot_bb then
-        self._shot_bb:free(); self._shot_bb = nil
+        -- the picture under the ink, taken while the pad has none yet (the eraser puts it
+        -- back -- see stampEraseRestore in the annotation mode)
+        if (self.wpad.strokes or 0) == 0 then
+            if not self._pad_base_bb then
+                self._pad_base_bb = Blitbuffer.new(self.sw, self.sh, bb:getType())
+            end
+            self._pad_base_bb:blitFrom(bb, 0, 0, x, y, self.sw, self.sh)
+        end
+    else
+        if self._shot_bb then self._shot_bb:free(); self._shot_bb = nil end
+        if self._pad_base_bb then self._pad_base_bb:free(); self._pad_base_bb = nil end
     end
 end
 

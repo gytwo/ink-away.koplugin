@@ -251,9 +251,10 @@ end
 -- The eraser's outline (view/erasecursor.lua) comes off before each point is
 -- erased and back on after it, where the eraser now is.
 function InkAwayView:addScreenPoint(sx, sy, fresh, lift)
-    -- The Cards review's writing pad: the pen there writes the pad (its own ink),
-    -- not this canvas (see ink/cards/ui/review.lua).
-    if self:onPad(sx, sy) and self._pad_target then
+    -- The Cards review's writing pad: a stroke that began on it stays on it (even where
+    -- it runs over a control of the screen), and nothing of such a stroke goes to the
+    -- canvas (see ink/cards/ui/review.lua, beginStroke).
+    if self._pad_target and (self._pad_stroke or (fresh and self:onPad(sx, sy))) then
         if fresh then self._pad_target:padStart({ x = sx, y = sy })
         elseif lift then self._pad_target:padEnd()
         else self._pad_target:padTo({ x = sx, y = sy }) end
