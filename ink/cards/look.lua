@@ -388,6 +388,7 @@ function Look.card(bb, x, y, w, h, o)
     local pad = max(S(8), floor(band_h * 0.38))
     local tag_w = 0
     local band_pt = band_h >= S(40) and 15 or 12
+    local tag_rect
     if o.tag and o.tag ~= "" then
         local tg = Look.caps(o.tag)
         tag_w = Look.textWidth(tg, band_pt - 2, true) + S(18)
@@ -396,12 +397,13 @@ function Look.card(bb, x, y, w, h, o)
         Look.rounded(bb, tx, ty, tag_w, th, floor(th / 2), WHITE)
         Look.text(bb, tg, tx + tag_w / 2, ty + th / 2, band_pt - 2, c.ink, { align = "center", bold = true })
         if keeps and c.chromatic then keeps[#keeps + 1] = { tx, ty, tag_w, th, floor(th / 2) } end
+        tag_rect = { x = tx, y = ty, w = tag_w, h = th }
     end
     if o.title then
         Look.text(bb, Look.caps(o.title), x + pad, y + band_h / 2, band_pt, c.text,
             { bold = true, max_w = w - 2 * pad - tag_w - S(8) })
     end
-    local out = { band = { x = x, y = y, w = w, h = band_h } }
+    local out = { band = { x = x, y = y, w = w, h = band_h }, tag = tag_rect }
     -- the faces
     local foot_h = o.foot and S(26) or 0
     local top = y + band_h + S(6)

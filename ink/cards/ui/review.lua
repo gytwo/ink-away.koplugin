@@ -144,18 +144,20 @@ function Review:draw(bb, x, y, keeps)
     local face_w = cw - S(24)
     local out
     if cover then
-        -- writing first: the picture on the top half, the pad (then what was
-        -- written) on the bottom half
-        local split = (self.state == "front" and self.wpad) or (self.state == "back" and self.pad_used)
-        local face_h = split and floor((ch - band - S(26) - S(24)) / 2) or (ch - band - S(24) - S(26))
+        -- The picture holds the card's face the whole time: the pen writes over the
+        -- whole screen (see penArea), so no half is set aside for it to be written on.
+        local face_h = ch - band - S(26) - S(24)
         local front, _b, scale = self.host:cardsFaces(it.doc, it.page, face_w, face_h)
         local o = { c = c, title = it.name, tag = tag, front = front, keeps = keeps, bg = Look.WHITE, foot = foot }
-        if split then o.back = false end   -- (an empty bottom half)
         out = Look.card(bb, cx, cy, cw, ch, o)
         if out.front and scale then self:drawMasks(bb, out.front, scale, keeps) end
-        if split and out.back_box then
-            if self.state == "front" then self:drawPad(bb, out.back_box)
-            else self:drawCompare(bb, out.back_box, nil, keeps) end
+        -- what was written is drawn over the screen while writing (see paintTo); the
+        -- answer is the picture itself, no "Yours" side by side. The pad's ink starts
+        -- here (the pen may not be down yet): the view is told the pad is there.
+        if self.wpad and self.state == "front" then
+            self:padBegin(out.back_box)
+            self:drawPadInk(bb)
+            self:drawPadButtons(bb, out.back_box or { x = cx, y = cy, w = cw, h = ch }, out.tag)
         end
     else
         local face_h = floor((ch - band - S(26) - S(24)) / 2)
@@ -415,10 +417,11 @@ function Review:dropPad()
 end
 
 -- The pad's area: faint lines to write on, and a Clear pill.
-function Review:drawPad(bb, box)
+-- The ink is kept for the whole screen: the pen writes anywhere on the card, not only
+-- inside the box (see penArea). The buffer and the hand-over to the view happen here, so
+-- a card with no drawn pad of its own (the cover card) writes the same way.
+function Review:padBegin(box)
     local p = self.wpad
-    -- The ink is kept for the whole screen: the pen writes anywhere on the card, not
-    -- only inside the box (see penArea).
     if not (p.bb and p.w == self.sw and p.h == self.sh) then
         if p.bb then p.bb:free() end
         if p._mask then p._mask:free(); p._mask = nil end
@@ -428,6 +431,23 @@ function Review:drawPad(bb, box)
         p.strokes = 0
     end
     p.x, p.y = 0, 0
+    if box then
+        self.pad_rect = { x = box.x, y = box.y, w = box.w, h = box.h }
+    elseif not self.pad_rect then
+        -- a card with no pad box of its own (the cover card, see above): the whole card
+        self.pad_rect = self.card_rect or { x = 0, y = 0, w = self.sw, h = self.sh }
+    end
+    -- The view draws the pen onto this pad (not the UI): tell it where the pad is,
+    -- and that the pen's stroke goes here (see InkAwayView:onPad / addScreenPoint).
+    if self.host then
+        self.host._pad_rect = self.pad_rect
+        self.host._pad_target = self
+    end
+end
+
+function Review:drawPad(bb, box)
+    local p = self.wpad
+    self:padBegin(box)
     Look.rounded(bb, box.x, box.y, box.w, box.h, S(12), Look.TILE)
     Look.rounded(bb, box.x + S(2), box.y + S(2), box.w - S(4), box.h - S(4), S(10), Look.WHITE)
     local line = S(44)
@@ -436,37 +456,52 @@ function Review:drawPad(bb, box)
     end
     -- what was written, over the lines: the whole screen (the pen writes anywhere on the
     -- card, see penArea), not only the box
-    if p.strokes > 0 then
-        bb:colorblitFrom(self:padMask(), 0, 0, 0, 0, self.sw, self.sh, Blitbuffer.COLOR_BLACK)
-    end
+    self:drawPadInk(bb)
     if p.strokes == 0 then
         Look.text(bb, _("Write your answer here, then show the answer."), box.x + box.w / 2, box.y + S(26), 13,
             Look.SOFT, { align = "center", max_w = box.w - S(40) })
     end
-    local cw = Look.pillWidth(_("Clear"), 13, S(64))
-    -- The eraser: a toggle beside Clear; its stroke takes the ink back to white.
-    do
-        local ew = Look.pillWidth(_("Erase"), 13, S(64))
-        local ex = box.x + box.w - cw - ew - S(16)
-        local etext = p.erasing and _("Pen") or _("Erase")
-        self:hit(Look.pill(bb, ex, box.y + S(10), ew, S(30), etext, p.erasing and "accent" or "grey", nil, 13), function()
-            p.erasing = not p.erasing
-            self:refresh("ui")
-        end)
+    self:drawPadButtons(bb, box)
+end
+
+-- What was written on the pad over the screen, as a whole paint draws it (anywhere on the
+-- card, see penArea). Drawn by the pad and, on the cover card (whose own pad is not
+-- drawn), by draw over the whole face.
+function Review:drawPadInk(bb)
+    local p = self.wpad
+    if p and p.bb and p.strokes > 0 then
+        bb:colorblitFrom(self:padMask(), 0, 0, 0, 0, self.sw, self.sh, Blitbuffer.COLOR_BLACK)
     end
-    self:hit(Look.pill(bb, box.x + box.w - cw - S(10), box.y + S(10), cw, S(30), _("Clear"), "grey", nil, 13), function()
+end
+
+-- The pad's controls at the top right: Clear, and the eraser (a toggle). On the card
+-- whose own pad is not drawn (the cover card) they are drawn by draw, over the card.
+function Review:drawPadButtons(bb, box, anchor)
+    local p = self.wpad
+    -- `anchor`: the card's tag (when the card's own pad is not drawn, the cover card):
+    -- the buttons go to its left, as tall as it (never over the tag or the top bar)
+    local ph, py, right
+    if anchor then
+        ph, py, right = anchor.h, anchor.y, anchor.x - S(8)
+    else
+        ph, py, right = S(30), box.y + S(10), box.x + box.w - S(10)
+    end
+    local cw = Look.pillWidth(_("Clear"), 13, S(64))
+    right = right - cw
+    self:hit(Look.pill(bb, right, py, cw, ph, _("Clear"), "grey", nil, 13), function()
         p.bb:fill(Blitbuffer.COLOR_WHITE)
         if p._mask then p._mask:fill(Blitbuffer.COLOR_BLACK) end
         p.strokes = 0
         self:refresh("ui")
     end)
-    self.pad_rect = { x = box.x, y = box.y, w = box.w, h = box.h }
-    -- The view draws the pen onto this pad (not the UI): tell it where the pad is,
-    -- and that the pen's stroke goes here (see InkAwayView:onPad / addScreenPoint).
-    if self.host then
-        self.host._pad_rect = self.pad_rect
-        self.host._pad_target = self
-    end
+    -- The eraser: a toggle beside Clear; its stroke takes the ink back to white.
+    local ew = Look.pillWidth(_("Erase"), 13, S(64))
+    right = right - ew - S(8)
+    local etext = p.erasing and _("Pen") or _("Erase")
+    self:hit(Look.pill(bb, right, py, ew, ph, etext, p.erasing and "accent" or "grey", nil, 13), function()
+        p.erasing = not p.erasing
+        self:refresh("ui")
+    end)
 end
 
 -- Shown: what was written and the answer, side by side.
@@ -668,8 +703,10 @@ function Review:onCdTouch(_, ges)
         if self.wpad.strokes == 1 then
             self._pad_full = true
             local r = self.pad_rect
-            local g = Geom:new{ x = r.x, y = r.y, w = r.w, h = r.h }
-            UIManager:setDirty(self, function() return "ui", g end)
+            if r then
+                local g = Geom:new{ x = r.x, y = r.y, w = r.w, h = r.h }
+                UIManager:setDirty(self, function() return "ui", g end)
+            end
         end
         return true
     end
