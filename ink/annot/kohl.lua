@@ -35,8 +35,9 @@ end
 
 -- KOReader's annotations (`list`) that are highlights, as entries. `chis`: a
 -- chapter's title to its place in the contents, so they go under the same
--- heading as the ink; `pageOf(item)`: its page now, if known.
-function Kohl.entries(list, chis, pageOf)
+-- heading as the ink; `pageOf(item)`: its page now, if known; `hand`: the
+-- handwritten notes by date and time (see AnnIndex.setHand).
+function Kohl.entries(list, chis, pageOf, hand)
     local out = {}
     for i, it in ipairs(list or {}) do
         if type(it) == "table" and it.drawer and it.text and it.text ~= "" then
@@ -54,10 +55,12 @@ function Kohl.entries(list, chis, pageOf)
                 page = page,
                 xp = type(it.page) == "string" and it.page or nil,
                 pos0 = it.pos0,
+                pos1 = it.pos1,
                 words = (it.text:gsub("%s+", " ")),
                 full_text = it.text,
                 note = it.note,
                 dt = it.datetime,
+                hand = hand and it.datetime and hand[it.datetime] or nil,
                 ch = ch,
                 chi = ch and chis and chis[ch] or nil,
                 order = i,

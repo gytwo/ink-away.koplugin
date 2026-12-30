@@ -13,11 +13,11 @@ bar down a side also keeps them as _btn_h and _bar_w.
 ]]
 
 local Blitbuffer = require("ffi/blitbuffer")
-local Button = require("ui/widget/button")
+local Button = require("ink/ui/kit").Button
 local Device = require("device")
-local FrameContainer = require("ui/widget/container/framecontainer")
+local FrameContainer = require("ink/ui/kit").FrameContainer
 local HorizontalGroup = require("ui/widget/horizontalgroup")
-local IconWidget = require("ui/widget/iconwidget")
+local flatIcon = require("ink/ui/flaticon")
 local ImageWidget = require("ui/widget/imagewidget")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local logger = require("logger")
@@ -83,7 +83,7 @@ function VBar:buildVBar(specs, len, side, fit)
             width = across and size or thick, height = across and thick or size,
             bordersize = 0, radius = 0, background = nil, margin = 0, padding = 0, show_parent = self }
         local path = self:pluginDir() .. "ink/icons/" .. s.icon .. ".svg"
-        local ok_icon, icon = pcall(function() return IconWidget:new{ file = path, width = isz, height = isz } end)
+        local ok_icon, icon = pcall(function() return flatIcon{ file = path, width = isz, height = isz } end)
         if ok_icon and icon then self:setButtonLabel(b, icon) end
         if b.frame then b.frame.background = nil end
         if s.tool then self.tool_buttons[s.id] = { button = b } end
@@ -184,6 +184,9 @@ function VBar:vbarHas(id)
     for _i, e in ipairs(self._toolbar_icons or {}) do if e.id == id then return true end end
     return false
 end
+
+-- What another theme draws its own way.
+require("ink/ui/skin").variants(VBar, "ink/ui/cyber/chrome", { "drawActiveToolPill", "drawToolbarIcons", "paintBadge" }, "VBar")
 
 -- Add these to a view class.
 function VBar.into(Class)

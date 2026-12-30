@@ -17,8 +17,8 @@ Look.free when the Cards screens close.
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local Font = require("ui/font")
-local TextBoxWidget = require("ui/widget/textboxwidget")
-local TextWidget = require("ui/widget/textwidget")
+local TextBoxWidget = require("ink/ui/kit").TextBoxWidget
+local TextWidget = require("ink/ui/kit").TextWidget
 local Accent = require("ink/accent")
 
 local Screen = Device.screen
@@ -147,6 +147,14 @@ function Look.disc(bb, cx, cy, r, color, chromatic)
     end
 end
 
+-- A disc that keeps its colour in dark: row by row, just what was painted.
+function Look.keepDisc(keeps, cx, cy, r)
+    for dy = -r, r do
+        local half = floor(math.sqrt(r * r - dy * dy) + 0.5)
+        if half > 0 then keeps[#keeps + 1] = { cx - half, cy + dy, 2 * half + 1, 1, 0 } end
+    end
+end
+
 -- A ring: a disc of `color` with a disc of `inner` inside, `t` thick.
 function Look.ring(bb, cx, cy, r, t, color, inner, chromatic)
     Look.disc(bb, cx, cy, r, color, chromatic)
@@ -156,6 +164,17 @@ end
 -- A rounded outline, `t` thick.
 function Look.outline(bb, x, y, w, h, r, t, color)
     bb:paintBorder(x, y, w, h, t, color, r)
+end
+
+-- A mask (an icon, ink: 0xFF where it is) painted in a colour.
+function Look.stamp(bb, mask, x, y, color)
+    bb:colorblitFrom(mask, x, y, 0, 0, mask:getWidth(), mask:getHeight(), color)
+end
+
+-- Paper to write on, in a frame.
+function Look.paper(bb, x, y, w, h)
+    Look.rounded(bb, x, y, w, h, S(12), Look.TILE)
+    Look.rounded(bb, x + S(2), y + S(2), w - S(4), h - S(4), S(10), WHITE)
 end
 
 -- A soft shadow under a box: two steps of grey, down and to the right.
@@ -570,5 +589,10 @@ function Look.fitRows(avail, natural, extra, gap, min_h)
     if fill < natural then return rows, max(floor(min_h * 0.6), fill) end
     return rows, min(fill, floor(natural * 1.15))
 end
+
+-- What another theme draws its own way.
+require("ink/ui/skin").variants(Look, "ink/ui/cyber/cards", { "colour", "rounded", "rect", "disc", "keepDisc", "ring", "outline",
+    "shadow", "stamp", "paper", "text", "textWidth", "textBox", "caps", "pill", "pillWidth", "badge", "pattern", "cardBack", "card",
+    "stack", "mask", "maskFrame" })
 
 return Look

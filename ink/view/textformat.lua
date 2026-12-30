@@ -9,14 +9,14 @@ local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local CenterContainer = require("ui/widget/container/centercontainer")
 local Font = require("ui/font")
-local FrameContainer = require("ui/widget/container/framecontainer")
+local FrameContainer = require("ink/ui/kit").FrameContainer
 local GeomUI = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
-local IconWidget = require("ui/widget/iconwidget")
+local flatIcon = require("ink/ui/flaticon")
 local ImageWidget = require("ui/widget/imagewidget")
 local OverlapGroup = require("ui/widget/overlapgroup")
-local TextWidget = require("ui/widget/textwidget")
+local TextWidget = require("ink/ui/kit").TextWidget
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
@@ -89,6 +89,14 @@ function InkAwayView:openTextFont(on_done)
         items[#items + 1] = { text = (self.text_font == path and "\u{2713} " or "") .. name,
             preview_font = path,
             callback = function() pick(path) end }
+    end
+    if require("ink/ui/skin").cyber() then   -- (that theme's own list)
+        local list = {}
+        for i, it in ipairs(items) do
+            local name = it.text:gsub("^\u{2713} ", "")
+            list[i] = { label = name, font = i > 1 and it.preview_font or nil, dark = name ~= it.text, cb = it.callback }
+        end
+        return self:chooseFromList{ title = _("Note font"), items = list, field = "_font_list", per = 9 }
     end
     -- fit the popup inside the drawing area with a margin all round, clear of the
     -- toolbar and the notebook bar
@@ -282,7 +290,7 @@ function InkAwayView:textPaints(ink, colour, paper)
                 rgb = { math.floor(rgb[1] * 0.45 + p[1] * 0.55 + 0.5), math.floor(rgb[2] * 0.45 + p[2] * 0.55 + 0.5),
                         math.floor(rgb[3] * 0.45 + p[3] * 0.55 + 0.5) }
             end
-            return rgbColor(rgb), true
+            return rgbColor(self:shownPaper(rgb)), true
         end,
     }
 end
@@ -848,7 +856,7 @@ function InkAwayView:clipBubbleWidget()
     if tinted then
         icon = ImageWidget:new{ image = tinted, width = isz, height = isz, image_disposable = false }
     else
-        icon = IconWidget:new{ file = file, width = isz, height = isz }
+        icon = flatIcon{ file = file, width = isz, height = isz }
         icon.invert = true   -- renders on white; inverted it reads white on the black pill
     end
     local label = TextWidget:new{ text = _("Paste"), face = self:faceAt("cfont", math.floor(isz * 0.85)),

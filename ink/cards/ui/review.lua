@@ -452,11 +452,10 @@ end
 function Review:drawPad(bb, box)
     local p = self.wpad
     self:padBegin(box)
-    Look.rounded(bb, box.x, box.y, box.w, box.h, S(12), Look.TILE)
-    Look.rounded(bb, box.x + S(2), box.y + S(2), box.w - S(4), box.h - S(4), S(10), Look.WHITE)
+    Look.paper(bb, box.x, box.y, box.w, box.h)
     local line = S(44)
     for ly = box.y + line, box.y + box.h - S(10), line do
-        bb:paintRect(box.x + S(16), ly, box.w - S(32), 1, Look.LINE)
+        Look.rect(bb, box.x + S(16), ly, box.w - S(32), 1, Look.LINE)
     end
     -- what was written, over the lines: the whole screen (the pen writes anywhere on the
     -- card, see penArea), not only the box
@@ -551,7 +550,7 @@ function Review:drawCompare(bb, box, back, keeps)
     Look.text(bb, _("Answer"), box.x + half + S(20), box.y + S(12), 12, Look.MUTED, { bold = true })
     local top = box.y + S(24)
     local bh = box.h - S(26)
-    bb:paintRect(box.x + half + S(6), top, 1, bh, Look.LINE)
+    Look.rect(bb, box.x + half + S(6), top, 1, bh, Look.LINE)
     local answer = padAnswerBox(self)
     if answer then
         local RenderImage = require("ui/renderimage")

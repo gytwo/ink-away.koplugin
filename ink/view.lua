@@ -14,6 +14,7 @@ local GeomUI = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local UIManager = require("ui/uimanager")
+local Kit = require("ink/ui/kit")
 local _ = require("ink/l10n")
 local Accent = require("ink/accent")
 local Brushes = require("ink/brushes")
@@ -271,6 +272,7 @@ function InkAwayView:init()
         end
     end
     self._reconcile_cb = function() self:runReconcile() end
+    self._rescale_cb = function() self:runRescale() end
     self._pan_settle_cb = function() self:settlePan() end
     self._straighten_cb = function() self:straightenNow() end
     -- Throttled refresh while dragging a lasso selection, so pan events never flood
@@ -311,13 +313,19 @@ function InkAwayView:init()
             IaSpread     = { GestureRange:new{ ges = "spread", range = full } },
         }
     end
-    if Device:hasKeys() then
-        local g = Device.input.group
-        self.key_events = { IaClose = { { g.Back } } }
-        -- the reader's page turn buttons (KOReader turns them with the screen and
-        -- the reader's own inverting): see InkAwayView:keyAction
+    local g = Device.input and Device.input.group
+    if g then
+        self.key_events = {}
+        if Device:hasKeys() then self.key_events.IaClose = { { g.Back } } end
+        -- page turn keys from the reader's buttons, a keyboard or a page turner,
+        -- which can be connected after this opens (KOReader turns the reader's
+        -- buttons with the screen and its own inverting): see view/pagekeys.lua
         if g.PgFwd then self.key_events.IaKeyFwd = { { g.PgFwd } } end
         if g.PgBack then self.key_events.IaKeyBack = { { g.PgBack } } end
+        self.key_events.IaArrowFwd = { { { "Right", "Down" } } }
+        self.key_events.IaArrowBack = { { { "Left", "Up" } } }
+        self.key_events.IaVolUp = { { "VPlus" } }
+        self.key_events.IaVolDown = { { "VMinus" } }
     end
 
     -- canvas_bb is the page at 1:1, where strokes are stamped once. area_bb is what
@@ -415,7 +423,7 @@ function InkAwayView:onShow()
     self:startEinkDrive()
     self:startBooxInk()
     self:startElipsaDrive()
-    UIManager:setDirty(self, "full")
+    UIManager:setDirty(self, self.small and "ui" or "full", self.small and self:smallRect() or nil)
     -- opened here rather than a tick later, so its refresh joins the canvas's and
     -- the screen flashes once, not twice
     if self._library_on_show then
@@ -488,6 +496,7 @@ function InkAwayView:onCloseWidget()
     UIManager:unschedule(self._autosave_tick)
     UIManager:unschedule(self._live_flush_cb)
     UIManager:unschedule(self._reconcile_cb)
+    UIManager:unschedule(self._rescale_cb)
     UIManager:unschedule(self._pan_settle_cb)
     UIManager:unschedule(self._pen_hold_cb)
     UIManager:unschedule(self._straighten_cb)
@@ -552,7 +561,7 @@ function InkAwayView:onCloseWidget()
     end
     -- Leave the screen clean (refresh avoids the slow full flash on colour panels);
     -- over a book the reader repaints its page, with the ink, under a plain one.
-    if self.over_book then UIManager:setDirty("all", "ui") else self:refresh(nil, "full") end
+    if self.over_book then UIManager:setDirty("all", "ui", self.small and self:smallRect() or nil) else self:refresh(nil, "full") end
     -- opened from a Bookshelf shelf: it redraws, as the saved notebook may
     -- have a new cover
     if self.after_close then
@@ -900,13 +909,13 @@ function InkAwayView:onIaHold(_, ges)
     if not (pos and self:inArea(pos.x, pos.y)) then return false end
     -- a navigating finger opens a picture's or shape's menu, as the Move tool does
     if self._finger_nav and not self._pen_feeding then
-        if self._finger_nav.mode == "navigate" then self:holdMenuAt(pos) end
+        if self._finger_nav.mode == "navigate" then self:holdMenuAt(pos, ges) end
         return true
     end
     -- a hold with the lasso picks out the picture or shape under it
     if self.tool == "lasso" and not self.sel_drag then
         self.lassoing, self.lasso_scr = false, nil
-        self:selectAt(pos)
+        self:selectAt(pos, nil, ges)
         return true
     end
     -- selecting only happens in Pan mode, so a hold never fights with drawing
@@ -1041,7 +1050,7 @@ function InkAwayView:paintTo(bb, x, y)
         if self._bar_lent and self.toolbar then
             -- (lent to annotation mode beside it: blank, the one toolbar is its)
             local sz = self.toolbar:getSize()
-            bb:paintRect(x + (self._bar_x or 0), y + (self._bar_y or 0), sz.w, sz.h, WHITE)
+            Kit.fill(bb, x + (self._bar_x or 0), y + (self._bar_y or 0), sz.w, sz.h, WHITE)
         elseif not self._toolbar_hidden then
             local tx, ty = x + (self._bar_x or 0), y + (self._bar_y or 0)
             self:paintBarMarks(bb, tx, ty)   -- black pill behind the active tool
@@ -1108,10 +1117,10 @@ function InkAwayView:paintSurround(bb, x, y)
     local ax0, ax1 = v.area_x, v.area_x + v.area_w
     -- white as in light: the toolbar and bars painted over it are inverted for
     -- dark, these bands with them (see darkToolbar)
-    if ay0 > 0 then bb:paintRect(x, y, self.screen_w, ay0, WHITE) end
-    if ay1 < self.screen_h then bb:paintRect(x, y + ay1, self.screen_w, self.screen_h - ay1, WHITE) end
-    if ax0 > 0 then bb:paintRect(x, y + ay0, ax0, ay1 - ay0, WHITE) end
-    if ax1 < self.screen_w then bb:paintRect(x + ax1, y + ay0, self.screen_w - ax1, ay1 - ay0, WHITE) end
+    if ay0 > 0 then Kit.fill(bb, x, y, self.screen_w, ay0, WHITE) end
+    if ay1 < self.screen_h then Kit.fill(bb, x, y + ay1, self.screen_w, self.screen_h - ay1, WHITE) end
+    if ax0 > 0 then Kit.fill(bb, x, y + ay0, ax0, ay1 - ay0, WHITE) end
+    if ax1 < self.screen_w then Kit.fill(bb, x + ax1, y + ay0, self.screen_w - ax1, ay1 - ay0, WHITE) end
 end
 
 -- Dark (see ink/ui/theme.lua): the toolbar at (tx, ty) inverted, the pen in
@@ -1134,12 +1143,15 @@ function InkAwayView:darkToolbar(bb, tx, ty)
     if d and Accent.get().custom then Theme.invertRounded(bb, d.x, d.y, d.w, d.h, d.r) end
 end
 
+-- What another theme draws its own way.
+require("ink/ui/skin").variants(InkAwayView, "ink/ui/cyber/chrome", { "paintSurround", "darkToolbar" })
+
 -- Add the methods of every part (ink/view/*.lua) to the class.
 local PARTS = { "viewport", "display", "compose", "stroke", "shapes", "images", "imagebrowser",
     "textedit", "textformat", "lasso", "notebook", "overview", "export", "exportbook", "document", "library", "input", "toolbar", "menus",
-    "settings", "sheetkit", "handwriting", "ocrapi", "wipe", "jobs", "search", "trash", "selection", "links", "wash", "smudge", "pencase", "gestures", "welcome", "guide",
+    "settings", "look", "sheetkit", "handwriting", "ocrapi", "wipe", "jobs", "search", "trash", "selection", "links", "wash", "smudge", "pencase", "gestures", "welcome", "guide",
     "paper", "updates", "layers", "keys", "share", "codepage", "stickers", "receive", "dialogs", "erasecursor", "sync", "cards",
-    "sharpzoom", "live" }
+    "sharpzoom", "live", "pagekeys" }
 for _, part in ipairs(PARTS) do
     for name, fn in pairs(require("ink/view/" .. part)) do
         assert(rawget(InkAwayView, name) == nil, "two definitions of InkAwayView." .. name)

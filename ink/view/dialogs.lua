@@ -11,7 +11,8 @@ local Font = require("ui/font")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
 local Size = require("ui/size")
-local TextBoxWidget = require("ui/widget/textboxwidget")
+local Kit = require("ink/ui/kit")
+local TextBoxWidget = Kit.TextBoxWidget
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
@@ -69,7 +70,8 @@ end
 -- A question to confirm: a title, the question in full under it, and Cancel
 -- beside the action. `o` holds title, text, ok_text, on_ok(), and optional
 -- cancel_text, on_cancel(), on_dismiss() (a tap outside or Back: on_cancel
--- unless given), ok_icon and field.
+-- unless given), ok_icon, field and `extra` ({ text, callback }: a third answer,
+-- over the two).
 function InkAwayView:ask(o)
     local field = o.field or "_ask"
     self:closeSheet(field)
@@ -90,6 +92,13 @@ function InkAwayView:ask(o)
             table.insert(g, TextBoxWidget:new{ text = o.text, width = content_w, face = Font:getFace("cfont", 16) })
         end
         table.insert(g, vspan(18))
+        if o.extra then
+            table.insert(g, self:actionButton(o.extra.text, content_w, function()
+                self:closeSheet(field)
+                o.extra.callback()
+            end))
+            table.insert(g, vspan(10))
+        end
         table.insert(g, HorizontalGroup:new{ align = "center",
             self:actionButton(o.cancel_text or _("Cancel"), w, cancel),
             HorizontalSpan:new{ width = gap },
@@ -135,6 +144,7 @@ function InkAwayView:promptText(o)
         padding = pad, margin = 0, bordersize = border, focused = true, scroll = o.lines ~= nil,
         height = o.lines and S(28) * o.lines or nil, allow_newline = o.lines ~= nil,
         enter_callback = not o.lines and ok or nil }
+    Kit.field(input)
     local build = function(menu)
         local g = VerticalGroup:new{ align = "left", self:sheetTitle(o.title, content_w, _("Cancel"), cancel) }
         if o.description then
@@ -169,7 +179,10 @@ function InkAwayView:promptText(o)
     -- this has resolved (at once it can lose the field's focus), unless a
     -- physical keyboard is in use, as with KOReader's own fields
     local function keyboard()
-        if self[field] and self[field] == input.parent and not self:physicalKeyboard() then input:onShowKeyboard() end
+        if self[field] and self[field] == input.parent and not self:physicalKeyboard() then
+            input:onShowKeyboard()
+            Kit.keyboard(input.keyboard)
+        end
     end
     -- at the top, clear of the keyboard; the keyboard goes with the sheet
     self:showSheet(field, build, { top = true, on_close = o.on_cancel, on_closed = function()
@@ -204,7 +217,13 @@ function InkAwayView:chooseFromList(o)
         if o.on_back then o.on_back() end
     end
     local function button(it)
-        return self:actionButton(it.label, content_w, function() close(); it.cb() end, it.dark, nil, it.icon)
+        local cb = function() close(); it.cb() end
+        if it.font then   -- (a name set in its own font)
+            return Kit.Button:new{ text = it.label, text_font_face = it.font, text_font_size = 19, text_font_bold = false,
+                variant = it.dark and "chip_on" or "soft", width = content_w, height = S(42), bordersize = 0, margin = 0, padding = 0,
+                callback = cb, show_parent = self }
+        end
+        return self:actionButton(it.label, content_w, cb, it.dark, nil, it.icon)
     end
     local build = function()
         local g = VerticalGroup:new{ align = "left",
@@ -258,8 +277,7 @@ end
 function InkAwayView:showProgress(o)
     local field = o.field or "_progress"
     local content_w = self:sheetWidth()
-    local okp, ProgressWidget = pcall(require, "ui/widget/progresswidget")
-    local bar = okp and ProgressWidget and ProgressWidget:new{ width = content_w, height = S(12), percentage = 0 }
+    local bar = Kit.progress(content_w)
     local handle, over, shown_at = {}, false, nil
     local show
     local function stopNow()
@@ -406,7 +424,7 @@ function InkAwayView:browseKoreaderFiles(path, on_pick, accept, title)
         end
         return select(this, item)
     end
-    UIManager:show(chooser)
+    UIManager:show(Kit.list(chooser))
 end
 
 -- Let the reader pick a file, starting in folder `path`: only the files

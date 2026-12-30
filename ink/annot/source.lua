@@ -13,6 +13,7 @@ never listed.
 local logger = require("logger")
 local AnnIndex = require("ink/reader/annindex")
 local BookInk = require("ink/reader/bookink")
+local HandNotes = require("ink/annot/handnotes")
 local Storage = require("ink/storage")
 local Kohl = require("ink/annot/kohl")
 
@@ -128,20 +129,27 @@ function Source:entries()
     elseif self.sidecar then
         local idx = AnnIndex.load(self.sidecar)
         local mt = Storage.mtime(BookInk.path(self.sidecar))
-        if idx.mt ~= mt then
+        if idx.mt ~= mt or not idx.hand then
             -- the ink changed since it was indexed: read against it
             local ok, err = pcall(function()
                 local _list, missing, by_key = AnnIndex.reconcile(idx, self:data().items)
                 self._by_key = by_key
                 idx.pending = #missing > 0 and #missing or nil
                 idx.mt = mt
+                AnnIndex.setHand(idx, self:data())
                 AnnIndex.save(self.sidecar, idx)
             end)
             if not ok then logger.warn("Ink Away: could not read the book's annotations:", err) end
         end
         entries, pending = idx.entries, idx.pending or 0
+        self._hand, self._hand_nb = idx.hand, idx.hand_nb
     else
         entries, pending = {}, 0
+    end
+    if self.book then
+        local live = {}
+        AnnIndex.setHand(live, self.book:data())
+        self._hand, self._hand_nb = live.hand, live.hand_nb
     end
     entries = Kohl.merge(entries, self:highlights(entries))
     for _i, e in ipairs(entries) do
@@ -173,7 +181,7 @@ function Source:highlights(ink)
                     return okp and p or nil
                 end
                 return type(it.page) == "number" and it.page or nil
-            end)
+            end, self._hand)
             -- (the open book's own contents place each one)
             if ui.toc then
                 for _i, e in ipairs(hl) do
@@ -186,7 +194,7 @@ function Source:highlights(ink)
             return hl
         end
         local c = Kohl.ofFile(self.file)
-        return c and Kohl.entries(c.list, chis) or {}
+        return c and Kohl.entries(c.list, chis, nil, self._hand) or {}
     end)
     if not ok then logger.warn("Ink Away: could not read the book's highlights:", list) end
     return ok and list or {}
@@ -209,6 +217,61 @@ function Source:item(key)
         self._by_key = by_key
     end
     return self._by_key[key]
+end
+
+-- The handwritten note on highlight `e` (see ink/annot/handnotes.lua), or nil when
+-- its ink is gone. `cached`: false instead when a file would have to be read.
+function Source:handNote(e, cached)
+    if not e.hand then return nil end
+    if e.hand.s then
+        if cached and not (self.book or self._data) then return false end
+        local s = (self:data().hl_short or {})[e.dt]
+        return s and HandNotes.of(s.ops, s.sw) or nil
+    end
+    local path = self._hand_nb
+    if self.book then path = self.book:notesPath()
+    elseif path then
+        local ok, Portable = pcall(require, "ink/sync/portable")
+        local root = ok and Portable.root and Portable.root()
+        if root then path = Portable.resolve(path, root) end
+    end
+    local notes = HandNotes.ofNotebook(path, cached)
+    if not notes then return false end
+    return notes[e.dt]
+end
+
+-- The words before and after highlight `e` in the book, about AROUND each (nil when
+-- there are none, or the book is not open).
+local AROUND = 30
+function Source:around(e)
+    if not (self.book and e.kohl and e.pos0 and e.pos1) then return nil end
+    if e._around then return e._around[1], e._around[2] end
+    local ui = self.book.ui
+    local ok, prev, nxt = pcall(function()
+        local doc = ui.document
+        if ui.rolling then return doc:getSelectedWordContext(e.words, AROUND, e.pos0, e.pos1) end
+        -- a page's words in their order, and the ones the highlight's ends are on
+        local words, first, last, near0, near1 = {}, nil, nil, math.huge, math.huge
+        for _i, line in ipairs(doc:getPageTextBoxes(e.pos0.page or e.page) or {}) do
+            for _j, b in ipairs(line) do
+                words[#words + 1] = b.word
+                local function far(p)
+                    return math.max(0, b.x0 - p.x, p.x - b.x1) + 4 * math.max(0, b.y0 - p.y, p.y - b.y1)
+                end
+                local d0, d1 = far(e.pos0), far(e.pos1)
+                if d0 < near0 then first, near0 = #words, d0 end
+                if d1 <= near1 then last, near1 = #words, d1 end
+            end
+        end
+        if not first then return nil end
+        if first > last then first, last = last, first end
+        return table.concat(words, " ", math.max(1, first - AROUND), first - 1),
+            table.concat(words, " ", last + 1, math.min(#words, last + AROUND))
+    end)
+    if not ok then logger.warn("Ink Away: could not read the words around a highlight:", prev); prev, nxt = nil, nil end
+    local function clean(t) t = t and t:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""); return t ~= "" and t or nil end
+    e._around = { clean(prev), clean(nxt) }
+    return e._around[1], e._around[2]
 end
 
 -- Where a picture placed on the book is kept.

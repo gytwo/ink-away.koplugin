@@ -1391,21 +1391,24 @@ end
 -- ---- the reader's page turn buttons (#14) ---------------------------------------
 -- On a reader with page turn buttons the canvas listens for them: by default the
 -- next and previous page of a notebook, and Gestures and pen buttons can give
--- them another action. A reader without them is not offered them.
+-- them another action. A reader without them listens and offers them too: a
+-- keyboard or page turner can be connected while Ink Away is open (#132).
 do
     Screen:setRotationMode(0); Screen:setSize(1072, 1448)
     UIManager.reset()
     _G.G_reader_settings.data.inkaway_gestures = nil
     local InkAwayView = dofile("ink/view.lua")
     local hasKeys, group = Device.hasKeys, Device.input.group
-    -- without page keys: nothing to listen for, nothing offered
+    -- without keys when it opens: it listens for them all the same, and offers them
+    Device.hasKeys = function() return false end
+    Device.input.group = { Back = { "Back" }, PgFwd = { "RPgFwd", "LPgFwd" }, PgBack = { "RPgBack", "LPgBack" } }
     local view = InkAwayView:new{}
     local function offers(v, id)
         for _i, t in ipairs(v:availableTriggers()) do if t.id == id then return true end end
         return false
     end
-    ok(not (view.key_events and view.key_events.IaKeyFwd) and not offers(view, "key_fwd"),
-        "page keys: a reader without them neither listens nor offers them")
+    ok(view.key_events and view.key_events.IaKeyFwd and not view.key_events.IaClose and offers(view, "key_fwd"),
+        "page keys: a reader without them listens for a page turner, and offers its buttons")
     view:onCloseWidget()
     -- a Kobo Libra Colour: page turn buttons
     Device.hasKeys = function() return true end
@@ -2552,6 +2555,29 @@ do
     view:applyPalmReject()
     view:setTool("pen")
     view.pen_style, view.pen_width = "ballpoint", 12
+    -- a reader whose system doesn't tell the range: the PB1030's is known (#134),
+    -- any other learns its top as it goes
+    do
+        local Dev = require("device")
+        local model, seen = Dev.model, view._pressure_seen
+        local function range(name)
+            Dev.model = name
+            package.loaded["ink/pressure"] = nil
+            return require("ink/pressure").probe()
+        end
+        local p = range("PB1030")
+        ok(p.lo == 52 and p.hi == 3584, "pressure range: the InkPad One's own")
+        view._pressure_probe, view._pressure_seen = p, nil
+        ok(view:pressureMax() == 3532, "pressure range: from the first stroke")
+        for _i, name in ipairs({ "PB1040", "Kobo_monza", "KindleScribe" }) do
+            local q = range(name)
+            ok(q.lo == nil and q.hi == nil, "pressure range: none assumed on " .. name)
+            view._pressure_probe = q
+            ok(view:pressureMax() == 255, "pressure range: " .. name .. " starts as before")
+        end
+        Dev.model, view._pressure_seen = model, seen
+        package.loaded["ink/pressure"] = nil
+    end
     view._pressure_probe = { lo = 0, hi = 4095 }
     local v = view.view
     local function penStroke(pressures)

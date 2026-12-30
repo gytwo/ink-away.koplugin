@@ -25,7 +25,8 @@ itself, laid out small:
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local Font = require("ui/font")
-local TextWidget = require("ui/widget/textwidget")
+local Kit = require("ink/ui/kit")
+local TextWidget = require("ink/ui/kit").TextWidget
 local UIManager = require("ui/uimanager")
 local _ = require("ink/l10n")
 local BookNotes = require("ink/reader/booknotes")
@@ -359,41 +360,41 @@ function NotesView:paintSurround(bb, x, y)
         local ax0, ay0 = math.max(p.x, v.area_x), math.max(p.y, v.area_y)
         local ax1, ay1 = math.min(p.x + p.w, v.area_x + v.area_w), math.min(p.y + p.h, v.area_y + v.area_h)
         if ax1 <= ax0 or ay1 <= ay0 then
-            bb:paintRect(x + p.x, y + p.y, p.w, p.h, Blitbuffer.COLOR_WHITE)
+            Kit.fill(bb, x + p.x, y + p.y, p.w, p.h, Blitbuffer.COLOR_WHITE)
         else
             local white = Blitbuffer.COLOR_WHITE
-            if ay0 > p.y then bb:paintRect(x + p.x, y + p.y, p.w, ay0 - p.y, white) end
-            if ay1 < p.y + p.h then bb:paintRect(x + p.x, y + ay1, p.w, p.y + p.h - ay1, white) end
-            if ax0 > p.x then bb:paintRect(x + p.x, y + ay0, ax0 - p.x, ay1 - ay0, white) end
-            if ax1 < p.x + p.w then bb:paintRect(x + ax1, y + ay0, p.x + p.w - ax1, ay1 - ay0, white) end
+            if ay0 > p.y then Kit.fill(bb, x + p.x, y + p.y, p.w, ay0 - p.y, white) end
+            if ay1 < p.y + p.h then Kit.fill(bb, x + p.x, y + ay1, p.w, p.y + p.h - ay1, white) end
+            if ax0 > p.x then Kit.fill(bb, x + p.x, y + ay0, ax0 - p.x, ay1 - ay0, white) end
+            if ax1 < p.x + p.w then Kit.fill(bb, x + ax1, y + ay0, p.x + p.w - ax1, ay1 - ay0, white) end
         end
         -- (the toolbar along the divider: on white, whatever was there before)
         local bs = self._bar_strip
-        if bs then bb:paintRect(x + bs.x, y + bs.y, bs.w, bs.h, Blitbuffer.COLOR_WHITE) end
+        if bs then Kit.fill(bb, x + bs.x, y + bs.y, bs.w, bs.h, Blitbuffer.COLOR_WHITE) end
         self:paintDivider(bb, x, y, nil, false)
         if self._divider_frac then self:paintDivider(bb, x, y, self._divider_frac, true) end
     else
         if self.behind_bb then bb:blitFrom(self.behind_bb, x, y, 0, 0, W, H)
-        else bb:paintRect(x, y, W, H, Blitbuffer.COLOR_WHITE) end
-        bb:paintRect(x + p.x - b, y + p.y - b, p.w + 2 * b, p.h + 2 * b, Blitbuffer.COLOR_BLACK)
-        bb:paintRect(x + p.x, y + p.y, p.w, p.h, Blitbuffer.COLOR_WHITE)
+        else Kit.fill(bb, x, y, W, H, Blitbuffer.COLOR_WHITE) end
+        Kit.fill(bb, x + p.x - b, y + p.y - b, p.w + 2 * b, p.h + 2 * b, Blitbuffer.COLOR_BLACK, "ink")
+        Kit.fill(bb, x + p.x, y + p.y, p.w, p.h, Blitbuffer.COLOR_WHITE)
     end
     local s = self._strip
-    local menu = self:stripMenuButton()
-    local tw = self:stripText(menu and menu.w + Screen:scaleBySize(8) or 0)
+    local buttons, taken = self:stripButtons()
+    local tw = self:stripText(taken)
     if tw then
         local sz = tw:getSize()
         tw:paintTo(bb, x + s.x + Screen:scaleBySize(8), y + s.y + math.floor((s.h - sz.h) / 2))
     end
-    if menu then
+    for _i, b2 in ipairs(buttons) do
         local pad, r = Screen:scaleBySize(3), Screen:scaleBySize(4)
-        local bx, by = x + s.x + s.w - menu.w - Screen:scaleBySize(6), y + s.y + pad
+        local bx, by = x + b2.x, y + s.y + pad
         local bh = s.h - 2 * pad
-        bb:paintBorder(bx, by, menu.w, bh, Screen:scaleBySize(1), Blitbuffer.COLOR_BLACK, r)
-        local sz = menu.text:getSize()
-        menu.text:paintTo(bb, bx + math.floor((menu.w - sz.w) / 2), by + math.floor((bh - sz.h) / 2))
+        Kit.edge(bb, bx, by, b2.w, bh, Screen:scaleBySize(1), Blitbuffer.COLOR_BLACK, r)
+        local sz = b2.text:getSize()
+        b2.text:paintTo(bb, bx + math.floor((b2.w - sz.w) / 2), by + math.floor((bh - sz.h) / 2))
     end
-    bb:paintRect(x + s.x, y + s.y + s.h - 1, s.w, 1, Blitbuffer.COLOR_GRAY_9)
+    Kit.fill(bb, x + s.x, y + s.y + s.h - 1, s.w, 1, Blitbuffer.COLOR_GRAY_9, "ink")
     if Theme.invert() then bb:invertRect(x + s.x, y + s.y, s.w, s.h) end   -- dark: the strip is a control
 end
 
@@ -417,7 +418,8 @@ function NotesView:stripText(room)
     if self._strip_w and self._strip_text == text and self._strip_max == max_w then return self._strip_w end
     if self._strip_w then self._strip_w:free() end
     self._strip_text, self._strip_max = text, max_w
-    self._strip_w = TextWidget:new{ text = text, face = Font:getFace("smallinfofont"), max_width = max_w }
+    self._strip_w = TextWidget:new{ text = text, face = Font:getFace("smallinfofont"), kind = "heading",
+        max_width = max_w }
     return self._strip_w
 end
 
@@ -432,21 +434,43 @@ function NotesView:pageHighlightIndex()
     return ok and index or nil
 end
 
--- On a highlight's page the strip ends in a button for KOReader's menu for that
--- highlight (delete it, its colour, its typed note...): { w, text } or nil.
-function NotesView:stripMenuButton()
-    if not self:pageHighlightIndex() then return nil end
-    if not self._strip_menu then
-        local text = TextWidget:new{ text = _("Highlight menu"), face = Font:getFace("x_smallinfofont"),
-            max_width = math.floor(self._strip.w * 0.45) }
-        self._strip_menu = { text = text, w = text:getSize().w + Screen:scaleBySize(16) }
+-- On a highlight's page the strip ends in buttons: Small window (the note back in
+-- the window beside its highlight) and KOReader's menu for that highlight (delete
+-- it, its colour, its typed note...). Returns them, { id, text, x, w } each, and the
+-- room they take.
+function NotesView:stripButtons()
+    if not self:pageHighlightIndex() then return {}, 0 end
+    if not self._strip_buttons then
+        local list = { { id = "menu", label = _("Highlight menu") } }
+        -- (not on a viewer plugin's page, nor for another notebook of the library)
+        if not self.modal and not self.other_path then list[2] = { id = "small", label = _("Small window") } end
+        local function size(b)
+            b.text = TextWidget:new{ text = b.label, face = Font:getFace("x_smallinfofont"),
+                max_width = math.floor(self._strip.w * 0.45) }
+            b.w = b.text:getSize().w + Screen:scaleBySize(16)
+        end
+        for _i, b in ipairs(list) do size(b) end
+        -- (both named only while the title keeps half of the strip)
+        if list[2] and list[1].w + list[2].w > self._strip.w * 0.5 then
+            list[1].text:free()
+            list[1].label = " \u{2026} "
+            size(list[1])
+        end
+        self._strip_buttons = list
     end
-    return self._strip_menu
+    local s, gap = self._strip, Screen:scaleBySize(6)
+    local at = s.x + s.w
+    for _i, b in ipairs(self._strip_buttons) do
+        at = at - gap - b.w
+        b.x = at
+    end
+    return self._strip_buttons, s.x + s.w - at + Screen:scaleBySize(2)
 end
 
 function NotesView:freeStrip()
     if self._strip_w then self._strip_w:free(); self._strip_w = nil end
-    if self._strip_menu then self._strip_menu.text:free(); self._strip_menu = nil end
+    for _i, b in ipairs(self._strip_buttons or {}) do b.text:free() end
+    self._strip_buttons = nil
 end
 
 -- A page turn changes the strip, which is chrome: paint it all.
@@ -745,7 +769,7 @@ function NotesView:onIaKeyBack()
 end
 
 -- A tap outside the window closes it; on a highlight's page, a tap on the strip
--- opens KOReader's menu for that highlight.
+-- opens KOReader's menu for that highlight, or on Small window that.
 function NotesView:onIaTap(arg, ges)
     if self.floating and ges and ges.pos and not inRect(ges.pos, self._panel) then
         self:closeCanvas()
@@ -754,6 +778,12 @@ function NotesView:onIaTap(arg, ges)
     if self.floating and ges and ges.pos and inRect(ges.pos, self._strip) then
         local book = self.book
         local index = self:pageHighlightIndex()
+        for _i, b in ipairs(index and self:stripButtons() or {}) do
+            if b.id == "small" and ges.pos.x >= b.x and ges.pos.x < b.x + b.w then
+                self:toSmallWindow()
+                return true
+            end
+        end
         if index then
             self:closeCanvas()
             UIManager:nextTick(function()
@@ -871,7 +901,7 @@ function NotesView:openStartDocument()
         self:resetSaveState()
     end
     if self.notebook then
-        if self.highlight then self:goToHighlight(info) else self:goToChapter(info) end
+        if self.highlight then self:goToHighlight(info); self:takeShortNote() else self:goToChapter(info) end
     end
 end
 
@@ -896,6 +926,83 @@ function NotesView:goToHighlight(info)
         self:markDirty()
         self:nbGoTo(at)
     end
+end
+
+-- The highlight's short note, opened as a full page: its ink goes to the top of the
+-- page (under what the page has), and once that is saved the book lets go of it.
+function NotesView:takeShortNote()
+    local book, dt = self.book, self.highlight.dt
+    local note = book.shortNote and book:shortNote(dt)
+    if not note then return end
+    local Canvas, Place = require("ink/canvas"), require("ink/reader/place")
+    local nb = self.notebook
+    local ops, y = {}, Screen:scaleBySize(16)
+    for _i, op in ipairs(nb:currentOps() or {}) do
+        ops[#ops + 1] = op
+        local ok, _x0, _y0, _x1, y1 = pcall(Canvas.opBox, op)
+        if ok and y1 then y = math.max(y, y1 + Screen:scaleBySize(16)) end
+    end
+    local s = math.min(self.view.canvas_w, self.view.canvas_h) / (note.sw or self.view.canvas_w)
+    for _i, op in ipairs(note.ops) do ops[#ops + 1] = Place.moved(op, Screen:scaleBySize(18), y, s) end
+    self.canvas:setOps(ops)
+    self:markDirty()
+    self:saveDocument(true)
+    if self.doc_written and not self.dirty then
+        book:setNotesPath(self.doc_path)
+        book:setShortNote(dt, nil)
+    end
+end
+
+-- The highlight's note on this page back in the small window beside it, for good:
+-- its ink is kept with the book's ink first, and only then does the page go. What
+-- that window has no room for (pictures, a note going on over more pages) stays.
+function NotesView:toSmallWindow()
+    self:flushPending()
+    if self.editing_text then self:finishTextEdit(true) end
+    self:resetLasso()
+    local book, nb, index = self.book, self.notebook, self:pageHighlightIndex()
+    if not index then return end
+    local page, after = nb.pages[nb.index], nb.pages[nb.index + 1]
+    local anno = book.ui.annotation.annotations[index]
+    local Canvas, Place = require("ink/canvas"), require("ink/reader/place")
+    local stays = after and not after.book and #(after.ops or {}) > 0
+    local ops, x0, y0 = {}, math.huge, math.huge
+    for _i, op in ipairs(self.canvas.ops) do
+        if op.kind == "image" then stays = true end
+        if op.kind ~= "link" then
+            ops[#ops + 1] = op
+            local ok, a, b = pcall(Canvas.opBox, op)
+            if ok and a and op.kind ~= "erase" then x0, y0 = math.min(x0, a), math.min(y0, b) end
+        end
+    end
+    if stays then
+        self:showNotice(_("This note has a picture or more pages, so it stays a full page."), 4)
+        return
+    end
+    if x0 < math.huge then
+        -- (up into the window's corner, no further right or down than it was)
+        local m = Screen:scaleBySize(10)
+        local dx, dy = math.min(0, m - x0), math.min(0, m - y0)
+        for i, op in ipairs(ops) do ops[i] = Place.moved(op, dx, dy) end
+        local note = { ops = ops, sw = math.min(self.view.canvas_w, self.view.canvas_h), t = os.time() }
+        if not book:setShortNote(anno.datetime, note) then
+            book:setShortNote(anno.datetime, nil)
+            self:showNotice(_("The note could not be saved."), 3)
+            return
+        end
+    end
+    self._fresh_page = nil
+    if nb:count() > 1 then
+        table.remove(nb.pages, nb.index)
+        nb.index = math.max(1, nb.index - 1)
+    else
+        page.ops, page.book, page.title = {}, nil, nil
+    end
+    self.canvas:setOps(nb:currentOps())
+    self._page_rev = self.canvas.rev
+    self.dirty = true
+    self:closeCanvas()
+    UIManager:nextTick(function() if not book._closed then book:openShortNote(anno) end end)
 end
 
 -- Has the highlight's note ink now (after closing, its page left empty went)?
@@ -1019,7 +1126,11 @@ function NotesView:onCloseWidget()
     InkAwayView.onCloseWidget(self)
     -- (another notebook beside the book is never taken for the book's notes)
     if book and self.doc_written and self.doc_path and not self.other_path then book:setNotesPath(self.doc_path) end
-    if book and self.highlight then pcall(book.linkHighlightNote, book, self.highlight, has and self.doc_written) end
+    if book and self.highlight then
+        -- (or it went back to the small window)
+        local small = book.shortNote and book:shortNote(self.highlight.dt) ~= nil
+        pcall(book.linkHighlightNote, book, self.highlight, has and self.doc_written or small)
+    end
 end
 
 function NotesView:free()

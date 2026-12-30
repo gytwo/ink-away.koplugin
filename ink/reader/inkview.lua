@@ -26,6 +26,7 @@ local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
 local logger = require("logger")
+local Kit = require("ink/ui/kit")
 local _ = require("ink/l10n")
 local Canvas = require("ink/canvas")
 local InkAwayView = require("ink/view")
@@ -36,6 +37,7 @@ local ToggleRow = require("ink/ui/controls").ToggleRow
 local VBar = require("ink/reader/vbar")
 local HLColour = require("ink/reader/hlcolour")
 local RoomsUI = require("ink/reader/roomsui")
+local Lookup = require("ink/reader/lookup")
 
 local Screen = Device.screen
 
@@ -58,6 +60,7 @@ local ReaderInkView = InkAwayView:extend{
 VBar.into(ReaderInkView)
 HLColour.into(ReaderInkView)
 RoomsUI.into(ReaderInkView)
+Lookup.into(ReaderInkView)
 
 ------------------------------------------------------------------------------
 -- Start and layout
@@ -80,7 +83,7 @@ function ReaderInkView:paintSurround(bb, x, y)
         --  inside the book: on white, as over the whole screen)
         if self.toolbar and not self._toolbar_hidden then
             local sz = self.toolbar:getSize()
-            bb:paintRect(x + (self._bar_x or 0), y + (self._bar_y or 0), sz.w, sz.h, Blitbuffer.COLOR_WHITE)
+            Kit.fill(bb, x + (self._bar_x or 0), y + (self._bar_y or 0), sz.w, sz.h, Blitbuffer.COLOR_WHITE)
         end
         return
     end
@@ -298,6 +301,7 @@ end
 -- (unless the setting is off): the stroke goes, the highlight shows, and undo
 -- and redo take it away and put it back like any stroke.
 function ReaderInkView:takeStroke(op)
+    self._stroke_at = self:nowMs()   -- (a hand put down after writing looks nothing up)
     -- (the words the preview already looked up: the highlight is made from the
     -- same ones, so the lift is quick and takes what the underline showed)
     local memo = self._hlp and self._hlp.memo or nil
@@ -799,8 +803,9 @@ function ReaderInkView:wipeEnd()
 end
 
 -- A hold on a highlight with nothing of the ink under it (a navigating finger,
--- or the lasso): offer to take it away (#32's long press).
-function ReaderInkView:highlightPromptAt(pos)
+-- or the lasso): offer to take it away (#32's long press), or (`ges`) to look up
+-- the word held.
+function ReaderInkView:highlightPromptAt(pos, ges)
     if not (pos and self.book.highlightsAt) then return false end
     local items = self.book:highlightsAt({ pos.x, pos.y }, Screen:scaleBySize(3))
     if #items == 0 then return false end
@@ -817,6 +822,8 @@ function ReaderInkView:highlightPromptAt(pos)
     end
     self:ask{ title = #items == 1 and _("Remove this highlight?") or _("Remove these highlights?"),
         text = quote, ok_text = _("Remove"), ok_icon = "trash",
+        extra = ges and self:lookupWordAt(pos) and { text = _("Look up the word"),
+            callback = function() UIManager:nextTick(function() if not self.closing then self:lookupAt(ges) end end) end } or nil,
         on_ok = function() self:removeHighlights(items) end }
     return true
 end
@@ -856,18 +863,20 @@ function ReaderInkView:toggleBookmark()
     return true
 end
 
-function ReaderInkView:holdMenuAt(pos)
+function ReaderInkView:holdMenuAt(pos, ges)
+    if self:lookupSelecting() and self:lookupStart(ges) then return end
     if self:hitTestImage(pos.x, pos.y) or self:hitTestShape(pos.x, pos.y) or self:hitTestText(pos.x, pos.y) then
         return InkAwayView.holdMenuAt(self, pos)
     end
-    self:highlightPromptAt(pos)
+    if not self:highlightPromptAt(pos, ges) then self:lookupStart(ges) end
 end
 
-function ReaderInkView:selectAt(pos, tap)
+function ReaderInkView:selectAt(pos, tap, ges)
+    if self:lookupSelecting() and self:lookupStart(ges) then return true end
     if InkAwayView.selectAt(self, pos) then return true end
     -- a tap with the lasso offers the colours, a hold offers to remove it
     if tap and self:highlightTap(pos) then return true end
-    return self:highlightPromptAt(pos)
+    return self:highlightPromptAt(pos, ges) or self:lookupStart(ges)
 end
 
 -- The book's page changed under the ink (a highlight added or taken away):
@@ -886,6 +895,7 @@ end
 
 function ReaderInkView:turnPage(dir)
     if self.book.surface then return self:turnSurfacePage(dir) end
+    self:lookupEnd()
     -- (a turn by hand ends a highlight carried over the page: its words alone)
     if self._hl_carry and not self._carry_turning then
         local c = self._hl_carry
@@ -917,7 +927,7 @@ local function navigatingPaintTo(self, bb, x, y)
     if not self._toolbar_hidden then
         local tx, ty = x + (self._bar_x or 0), y + (self._bar_y or 0)
         local size = self.toolbar:getSize()
-        bb:paintRect(tx, ty, size.w, size.h, Blitbuffer.COLOR_WHITE)
+        Kit.fill(bb, tx, ty, size.w, size.h, Blitbuffer.COLOR_WHITE)
         self:paintBarMarks(bb, tx, ty)
         self.toolbar:paintTo(bb, tx, ty)
         self:paintBarIcons(bb, tx, ty)
@@ -1239,6 +1249,8 @@ end
 
 function ReaderInkView:onCloseWidget()
     if self._surface_navigating then self:surfaceNavigating(false) end
+    self.closing = true
+    pcall(self.lookupEnd, self)
     -- a highlight still carried over the page: its words are the highlight
     local carried = self._hl_carry
     if carried then
@@ -1252,7 +1264,7 @@ function ReaderInkView:onCloseWidget()
     if owned then book._view = nil end
     local ok, err = pcall(InkAwayView.onCloseWidget, self)
     -- (a viewer plugin's surface let go and those listening told, after the ink is kept)
-    if owned then book:finishAnnotation() end
+    if owned then book:finishAnnotation(); book:annLater() end
     if book then book:repaint() end
     -- (beside the notes: they are painted whole again, under where this was)
     local notes = self.bounds and book and book._notes_view
@@ -1434,13 +1446,18 @@ end
 -- The tab: a light rounded tab with a chevron pointing where the toolbar goes.
 function ReaderInkView:drawFabs(bb)
     if self._hl_preview then
-        -- (only while the stroke is drawn, or the touch that turned the page
-        -- goes on over the new one: one called off leaves none behind)
-        if self.capturing or self._carry_touch then self:paintHighlightPreview(bb) else self._hl_preview, self._hl_strips = nil, nil end
+        -- (only while the stroke is drawn, the touch that turned the page goes on
+        -- over the new one, or a long press has words: one called off leaves none)
+        if self.capturing or self._carry_touch or self._lookup then self:paintHighlightPreview(bb) else self._hl_preview, self._hl_strips = nil, nil end
     end
     if self._bar_toggle_hidden or self.editing_text then return end
     local r = self:fabRect("bar")
     if not r then return end
+    self:drawBarTab(bb, r)
+end
+
+-- The tab itself, at rect r.
+function ReaderInkView:drawBarTab(bb, r)
     local fill, edge = Blitbuffer.Color8(0xF0), Blitbuffer.Color8(0xB4)
     bb:paintRoundedRect(r.x, r.y, r.w, r.h, edge, Screen:scaleBySize(8))
     local b = Screen:scaleBySize(1)
@@ -1497,19 +1514,6 @@ function ReaderInkView:openReaderSettings()
         add(ToggleRow:new{ label = _("Show ink while reading"), is_on = self:getSetting("inkaway_book_ink", true) ~= false,
             width = content_w, parent = menu,
             callback = function(on) self:setSetting("inkaway_book_ink", on) end })
-        add(VerticalSpan:new{ width = Screen:scaleBySize(10) })
-        add(ToggleRow:new{ label = _("Highlighter snaps to the text"),
-            is_on = self:getSetting("inkaway_snap_text", true) ~= false,
-            width = content_w, parent = menu,
-            callback = function(on) self:setSetting("inkaway_snap_text", on) end })
-        add(VerticalSpan:new{ width = Screen:scaleBySize(4) })
-        add(self:sheetHint(_("Over text it makes a real highlight; elsewhere it stays ink."), content_w))
-        add(VerticalSpan:new{ width = Screen:scaleBySize(10) })
-        add(ToggleRow:new{ label = _("Underline the words while highlighting"), is_on = self:highlightPreviewOn(),
-            width = content_w, parent = menu,
-            callback = function(on) self:setSetting("inkaway_hl_preview", on) end })
-        add(VerticalSpan:new{ width = Screen:scaleBySize(4) })
-        add(self:sheetHint(_("Shows what you'll highlight. Off is faster on slow readers."), content_w))
         add(VerticalSpan:new{ width = Screen:scaleBySize(14) })
         add(self:sheetLabel(_("Toolbar")))
         add(VerticalSpan:new{ width = Screen:scaleBySize(6) })
@@ -1523,26 +1527,59 @@ function ReaderInkView:openReaderSettings()
         add(VerticalSpan:new{ width = Screen:scaleBySize(4) })
         add(self:sheetHint(_("Sized to the book's margin, clear of the text. Not for PDFs."), content_w))
         -- (Pen and input is in the Pen sheet, where the pen is)
-        add(VerticalSpan:new{ width = Screen:scaleBySize(14) })
-        add(self:actionButton(_("Stickers\u{2026}"), content_w, function()
-            closeSelf(); self:openStickerOptions() end))
-        add(VerticalSpan:new{ width = Screen:scaleBySize(10) })
-        add(self:actionButton(_("Export\u{2026}"), content_w, function()
-            closeSelf(); self:openExport() end, nil, nil, "export"))
-        add(VerticalSpan:new{ width = Screen:scaleBySize(10) })
-        add(self:actionButton(_("Gestures and pen buttons"), content_w, function()
-            closeSelf(); self:openGestureSettings() end))
-        add(VerticalSpan:new{ width = Screen:scaleBySize(10) })
-        add(self:actionButton(_("Refresh the screen"), content_w, function()
-            closeSelf(); self:refreshScreen() end))
+        add(VerticalSpan:new{ width = Screen:scaleBySize(8) })
+        local function row(icon, label, fn, act)
+            add(VerticalSpan:new{ width = Screen:scaleBySize(6) })
+            add(self:navRow(icon, label, content_w, function() closeSelf(); fn() end, act))
+        end
+        row("highlighter", _("Highlighting and looking up"), function() self:openWordSettings() end)
+        row("ges_tap", _("Gestures and pen buttons"), function() self:openGestureSettings() end)
+        row("sticker", _("Stickers"), function() self:openStickerOptions() end)
+        row("export", _("Export"), function() self:openExport() end)
+        row("refresh", _("Refresh the screen"), function() self:refreshScreen() end, true)
         if self.book and self.book:hasInk() then
-            add(VerticalSpan:new{ width = Screen:scaleBySize(10) })
-            add(self:actionButton(_("Delete all annotations on this book\u{2026}"), content_w, function()
-                closeSelf(); self:confirmDeleteBookInk() end))
+            row("trash", _("Delete all annotations on this book\u{2026}"), function() self:confirmDeleteBookInk() end, true)
         end
         return content
     end
     self:showSheet("_settings_dialog", build)
+end
+
+-- The settings of highlighting and of the words under a finger; Done goes back to
+-- the book's settings.
+function ReaderInkView:openWordSettings()
+    local content_w = self:sheetWidth()
+    local field = "_words_dialog"
+    self:showSheet(field, function(menu)
+        local content = VerticalGroup:new{ align = "left" }
+        local function add(w) table.insert(content, w) end
+        add(self:sheetTitle(_("Highlighting and looking up"), content_w, _("Done"),
+            function() self:closeSheet(field); self:openReaderSettings() end))
+        add(VerticalSpan:new{ width = Screen:scaleBySize(12) })
+        add(ToggleRow:new{ label = _("Highlighter snaps to the text"),
+            is_on = self:getSetting("inkaway_snap_text", true) ~= false,
+            width = content_w, parent = menu,
+            callback = function(on) self:setSetting("inkaway_snap_text", on) end })
+        add(VerticalSpan:new{ width = Screen:scaleBySize(4) })
+        add(self:sheetHint(_("Over text it makes a real highlight; elsewhere it stays ink."), content_w))
+        add(VerticalSpan:new{ width = Screen:scaleBySize(10) })
+        add(ToggleRow:new{ label = _("Underline the words while highlighting"), is_on = self:highlightPreviewOn(),
+            width = content_w, parent = menu,
+            callback = function(on) self:setSetting("inkaway_hl_preview", on) end })
+        add(VerticalSpan:new{ width = Screen:scaleBySize(4) })
+        add(self:sheetHint(_("Shows what you'll highlight. Off is faster on slow readers."), content_w))
+        add(VerticalSpan:new{ width = Screen:scaleBySize(10) })
+        add(ToggleRow:new{ label = _("Write a note after highlighting"),
+            is_on = self:getSetting("inkaway_hl_open_note", false) == true, width = content_w, parent = menu,
+            callback = function(on) self:setSetting("inkaway_hl_open_note", on) end })
+        add(VerticalSpan:new{ width = Screen:scaleBySize(10) })
+        add(ToggleRow:new{ label = _("Long press looks up words"),
+            is_on = self:getSetting(Lookup.SETTING, true) ~= false, width = content_w, parent = menu,
+            callback = function(on) self:setSetting(Lookup.SETTING, on) end })
+        add(VerticalSpan:new{ width = Screen:scaleBySize(4) })
+        add(self:sheetHint(_("Hold a finger on a word, or drag over more. If your finger draws, pick the lasso first."), content_w))
+        return content
+    end)
 end
 
 -- Deleting every annotation on the book takes two confirmations; they then
@@ -1587,5 +1624,8 @@ end
 
 -- The gear in the canvas's sheets opens these over a book.
 function ReaderInkView:openSettings() self:openReaderSettings() end
+
+-- What another theme draws its own way.
+require("ink/ui/skin").variants(ReaderInkView, "ink/ui/cyber/chrome", { "drawBarTab" })
 
 return ReaderInkView
