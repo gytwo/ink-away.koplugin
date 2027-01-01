@@ -330,6 +330,42 @@ function Capture:_dropCardsHost()
     if view and view.closeCanvas then pcall(view.closeCanvas, view) end
 end
 
+-- Where a card made from this clip came from: the open book and the place it
+-- showed (page and chapter when the book has a contents entry there). It has
+-- the shape a book passage's source has (see cardsbook.lua): pos0 is an xpointer
+-- in a reflowing book and { page = n } in a paged one, as Book:passagePos and
+-- Book:goToPassage expect.
+function Capture:_cardSource()
+    local book = self.book
+    local src = { kind = "book" }
+    local ui = book and book.ui
+    local file = ui and ui.document and ui.document.file
+    if file then src.file = file end
+    local ok, info = pcall(book.notesInfo, book)
+    if ok and type(info) == "table" then
+        src.title = info.title
+        if info.chapter and info.chapter ~= "" then src.chapter = info.chapter end
+        if type(info.toc_path) == "table" and #info.toc_path > 0 then src.toc_path = info.toc_path end
+        if info.md5 ~= nil then src.md5 = info.md5 end
+    end
+    if src.md5 == nil then
+        local okm, md5 = pcall(book.bookSum, book)
+        if okm and md5 ~= nil then src.md5 = md5 end
+    end
+    local okp, pos = pcall(book.position, book)
+    if okp then
+        if type(pos) == "number" then
+            src.page = pos
+            src.pos0 = { page = pos }
+        elseif pos ~= nil then
+            src.pos0 = pos
+        end
+    end
+    local okl, label = pcall(book.passageLabel, book, src)
+    if okl and type(label) == "string" and label ~= "" then src.label = label end
+    return src
+end
+
 -- A card from the confirmed rectangle. What it is made into is the Cards
 -- screens' own business: the call below is the one the lasso menu's "Make card"
 -- and "Cover-up card" make, with the clip standing in for the lasso selection.
@@ -348,7 +384,9 @@ local function onCards(what)
         self._keep_cards_view = true       -- (onCloseWidget must not free it below)
         UIManager:close(self)
         self._keep_cards_view = nil
-        host[what](host, part)
+        -- (the temporary canvas belongs to no notebook: pass the book source
+        -- explicitly, as cardsSelectionSource would only know a notebook page)
+        host[what](host, part, self:_cardSource())
         return true
     end
 end

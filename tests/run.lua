@@ -49,7 +49,9 @@ suites[#suites + 1] = "tests/booxink.lua"
 suites[#suites + 1] = "tests/booxinput.lua"
 suites[#suites + 1] = "tests/booxdisplay.lua"
 suites[#suites + 1] = "tests/capture.lua"
+suites[#suites + 1] = "tests/capturecards.lua"
 suites[#suites + 1] = "tests/capturegestures.lua"
+suites[#suites + 1] = "tests/tocpath.lua"
 for _, suite in ipairs({ "tests/ocr_api.lua", "tests/ocr_job.lua", "tests/ocr_image.lua", "tests/ocr_view.lua" }) do
     suites[#suites + 1] = suite
 end

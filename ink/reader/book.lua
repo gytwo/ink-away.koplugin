@@ -2340,6 +2340,28 @@ function Book:notesInfo(at)
             info.key = idx
             local t = toc.toc[idx].title
             info.chapter = toc.cleanUpTocTitle and toc:cleanUpTocTitle(t) or t
+            -- 当前章节在目录里的完整父子标题链，随卡片来源一起保存；
+            -- 其他插件（如 Anki 刷题）按这本书的真实层级建牌组。
+            local stack, top = {}, 0
+            for i = 1, idx do
+                local item = toc.toc[i]
+                local depth = tonumber(item and item.depth) or 1
+                if depth < 1 then depth = 1 end
+                -- (a heading ends every branch at its depth and below; use an
+                -- explicit top, since a title can be empty and leave a gap)
+                while top >= depth do stack[top] = nil; top = top - 1 end
+                local title = tostring(item and item.title or ""):gsub("^%s+", ""):gsub("%s+$", "")
+                if toc.cleanUpTocTitle then
+                    local okt, cleaned = pcall(toc.cleanUpTocTitle, toc, title)
+                    if okt and type(cleaned) == "string" then title = cleaned end
+                end
+                if title ~= "" then stack[depth] = title; top = depth end
+            end
+            local full = {}
+            for i = 1, top do
+                if type(stack[i]) == "string" and stack[i] ~= "" then full[#full + 1] = stack[i] end
+            end
+            if #full > 0 then info.toc_path = full end
         end
     end
     return info
@@ -2540,7 +2562,7 @@ function Book:highlightKey(anno)
     end
     local info = self:notesInfo(anno.page or anno.pos0)
     return { dt = anno.datetime, pos0 = copy(anno.pos0), pos1 = copy(anno.pos1), text = anno.text,
-        key = info.key, chapter = info.chapter }
+        key = info.key, chapter = info.chapter, toc_path = copy(info.toc_path) }
 end
 
 -- The reader's highlight with this key, and its place in its list (nil if gone).

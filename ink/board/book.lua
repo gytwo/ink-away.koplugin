@@ -193,7 +193,7 @@ function BoardBook:passageOf(anno)
     local key = self:highlightKey(anno)
     local pos0, pos1 = key.pos0, key.pos1
     if type(pos0) == "table" and type(pos1) == "table" and (pos1.y or 0) < (pos0.y or 0) then pos0, pos1 = pos1, pos0 end
-    local src = { md5 = self:bookSum(), pos0 = pos0, pos1 = pos1, chapter = key.chapter,
+    local src = { md5 = self:bookSum(), pos0 = pos0, pos1 = pos1, chapter = key.chapter, toc_path = key.toc_path,
         page = type(pos0) == "table" and (pos0.page or anno.page) or nil, hl = { dt = key.dt } }
     src.label = self:passageLabel(src)
     return { text = anno.text or "", src = src }

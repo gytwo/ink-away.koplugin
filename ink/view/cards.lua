@@ -397,6 +397,25 @@ end
 -- Add a card (Make.addCard's spec) to the deck at `path`. Returns the page's
 -- index, or nil.
 function InkAwayView:cardsAddTo(path, spec)
+    -- 让书本来源的卡片一并保存完整目录路径（只写叶子 chapter 会丢失父级，
+    -- 其他插件如 Anki 刷题无法按真实章节目录分层）。不影响普通卡片既有字段。
+    if type(spec) == "table" and type(spec.src) == "table" then
+        local src = spec.src
+        if type(src.file) == "string" and type(src.toc_path) ~= "table" then
+            local okr, ReaderUI = pcall(require, "apps/reader/readerui")
+            local okb, Book = pcall(require, "ink/reader/book")
+            local ui = okr and ReaderUI and ReaderUI.instance
+            local book = okb and Book and Book.by_ui and ui and Book.by_ui[ui]
+            if ui and book and ui.document and ui.document.file == src.file then
+                local at = src.pos0
+                if at == nil then at = src.page end
+                local oki, info = pcall(book.notesInfo, book, at)
+                if oki and type(info) == "table" and type(info.toc_path) == "table" and #info.toc_path > 0 then
+                    src.toc_path = info.toc_path
+                end
+            end
+        end
+    end
     local doc = self:cardsDoc(path)
     if not doc then
         self:tell(_("Could not open that deck."))
@@ -870,11 +889,12 @@ end
 -- lassoed the same way (on this page or another), or left to write later.
 -- `part` ("Make card" on something that is not a lasso selection: a copied part
 -- of the screen, see ink/reader/capture.lua) is the card's side; without it the
--- lasso selection is.
-function InkAwayView:cardsFromSelection(part)
+-- lasso selection is. `src` is where a handed-in part came from; without it the
+-- lasso selection's own notebook page is used.
+function InkAwayView:cardsFromSelection(part, src)
     part = part or self:cardsTakeSelection()
     if not part then return end
-    local src = self:cardsSelectionSource()
+    src = src or self:cardsSelectionSource()
     self:closeSelectionMenu()
     self:dropSelection()
     local Fill = require("ink/cards/fill")
@@ -887,7 +907,7 @@ function InkAwayView:cardsFromSelection(part)
         end,
         -- this sheet closes before "Add to a card..." opens its own: coming back
         -- rebuilds this one from the same part, rather than leaving the canvas
-        back = function() self:cardsFromSelection(part) end,
+        back = function() self:cardsFromSelection(part, src) end,
         part = function(side) return side == "front" and { front = part } or { back = part } end })
     local items = {}
     if fills[2] then items[1] = fills[1] end
@@ -978,10 +998,11 @@ end
 -- "Cover-up card" on a lasso selection: the selection is the card, and the parts
 -- to hide are marked on it next. Left without a part, no card is made.
 -- `front` as for cardsFromSelection: a part handed in, or else the lasso selection.
-function InkAwayView:cardsCoverFromSelection(front)
+-- `src` as for cardsFromSelection: where a handed-in part came from.
+function InkAwayView:cardsCoverFromSelection(front, src)
     front = front or self:cardsTakeSelection()
     if not front then return end
-    local src = self:cardsSelectionSource()
+    src = src or self:cardsSelectionSource()
     self:closeSelectionMenu()
     self:dropSelection()
     self:cardsChooseDeck(nil, function(path)

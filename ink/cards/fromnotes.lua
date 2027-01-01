@@ -200,11 +200,16 @@ local function withLabel(src)
         if not book then return end
         -- the chapter the position falls in, from the book's own contents (what a card
         -- made on the board gets from Book:highlightKey)
-        if (not src.chapter or src.chapter == "") and book.notesInfo then
+        if book.notesInfo then
             local info = book:notesInfo(src.pos0)
-            if info and info.chapter and info.chapter ~= "" then src.chapter = info.chapter end
+            if (not src.chapter or src.chapter == "") and info and info.chapter and info.chapter ~= "" then
+                src.chapter = info.chapter
+            end
+            if info and type(info.toc_path) == "table" and #info.toc_path > 0 then
+                src.toc_path = info.toc_path
+            end
         end
-        if book.passageLabel then src.label = book:passageLabel(src) end
+        if book.passageLabel then src.label = book.passageLabel(src) end
     end)
     return src
 end
